@@ -11,7 +11,7 @@
     // Public values. The Google client ID is not a secret.
     "GOOGLE_CLIENT_ID": "",
     "ALLOWED_EMAILS": "",
-    "VAPID_PUBLIC_KEY": "",
+    "VAPID_PUBLIC_KEY": "BBXliFOoYtbD0PEGlZy3ckLxVX1b3L9Sl-r31vU12jj1Xca-p9anbcGTgcL6690pPKJw4879ONTN7FzimWQImig",
     "VAPID_SUBJECT": "https://journey.nross11.workers.dev"
     // Secret (set with `wrangler secret put VAPID_PRIVATE_JWK`): the private half of the push key.
   },
