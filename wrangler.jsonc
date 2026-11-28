@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
-    { "binding": "DB", "database_name": "journey", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "journey", "database_id": "2ae0e36e-48a3-49be-a23b-bdb81b880ba1", "migrations_dir": "migrations" }
   ],
   "vars": {
     // Public values. The Google client ID is not a secret.
