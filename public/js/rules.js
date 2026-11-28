@@ -1,0 +1,317 @@
+// Journey rules engine: habits, XP, levels, streaks, perfect weeks, rest mode, decay
+// and boss progress. Pure functions only, shared by the app and the Worker.
+// Every number marked GUESS is a starting guess from the design doc, to tune in testing.
+
+import { addDays, diffDays, weekStart, weekDays, yearOf } from './dates.js';
+
+export const HABITS = [
+  { id: 'exercise', stat: 'STR', name: 'Exercise', short: 'Exercise', kind: 'days', hint: 'Any workout: lifting, cardio, sport, yoga, pilates…' },
+  { id: 'steps', stat: 'AGI', name: 'Steps', short: 'Steps', kind: 'steps', hint: 'Enter your step count each day.' },
+  { id: 'reading', stat: 'INT', name: 'Reading', short: 'Reading', kind: 'days', hint: 'A reading session. You decide what counts.' },
+  { id: 'drinking', stat: 'SPI', name: 'Drinking less', short: 'Drinks', kind: 'drinks', hint: 'Count drinks against a weekly budget.' },
+  { id: 'eating', stat: 'STA', name: 'Healthy eating', short: 'Eating', kind: 'eating', hint: 'Keep a daily rule, or stay under a calorie maximum.' },
+];
+export const HABIT = Object.fromEntries(HABITS.map(h => [h.id, h]));
+export const STATS = ['STR', 'AGI', 'INT', 'SPI', 'STA'];
+export const STAT_NAME = { STR: 'Strength', AGI: 'Agility', INT: 'Intellect', SPI: 'Spirit', STA: 'Stamina' };
+export const STAT_HABIT = Object.fromEntries(HABITS.map(h => [h.stat, h.id]));
+
+export const DEFAULTS = {
+  exercise: { days: 3 },
+  steps: { goal: 7000 },
+  reading: { days: 3 },
+  drinking: { budget: 7 },
+  eating: { mode: 'rule', rule: 'No sugary snacks', days: 5, max: 2200 },
+};
+export const EATING_RULES = ['No sugary snacks', 'Vegetables with every meal', 'Cook at home', 'No fast food', 'No eating after 8 PM'];
+
+// ---- tuning (all GUESSES) ----
+export const T = {
+  dailyXP: 10,
+  weeklyBase: 30, weeklyPerDayAbove3: 5,
+  stepsWeeklyBase: 30, stepsWeeklyPer1kAbove3k: 5, // 7,000 steps -> +50
+  calWeeklyBonus: 50,
+  drinkWeeklyXP: 60,
+  streakStep: 0.10, streakCap: 0.50,
+  avgMinLoggedDays: 4, // steps/calorie weekly average needs at least this many logged days
+  restWeekMinDays: 4, // a week with this many rest days counts as a rest week
+  freezeWeeksPerYear: 4,
+  decayAfterDays: 7,
+  levelCap: 30,
+  untrackedLevel: 1,
+  expectedUnits: { steps: 5, cal: 5, drinks: 7 }, // on-track "boss units" per week
+};
+
+export const levelCost = L => Math.round(60 * Math.pow(1.07, L - 1)); // XP to go from L to L+1
+const CUM = [0, 0]; // CUM[L] = total XP needed to reach level L
+for (let L = 2; L <= T.levelCap; L++) CUM[L] = CUM[L - 1] + levelCost(L - 1);
+export const maxXP = CUM[T.levelCap];
+
+export function levelInfo(xp) {
+  let L = 1;
+  while (L < T.levelCap && xp >= CUM[L + 1]) L++;
+  const into = xp - CUM[L];
+  const need = L < T.levelCap ? levelCost(L) : 0;
+  return { level: L, into: Math.floor(into), need, frac: need ? into / need : 1 };
+}
+
+// ---- settings helpers ----
+export function newSettings(today) {
+  return {
+    v: 1, createdDay: today, onboarded: false, habits: {}, rest: [],
+    reminders: { on: true, time: '20:00', streak: false, recap: false },
+    look: { seed: Math.floor(Math.random() * 1e9) },
+    updatedAt: 0,
+  };
+}
+
+export function isActive(settings, id, ws) {
+  const h = settings.habits[id];
+  if (!h || !h.active) return false;
+  return h.active.some(r => r.from <= ws && (r.to == null || r.to > ws));
+}
+export const isTracked = (settings, id, today) => isActive(settings, id, weekStart(today));
+export const trackedHabits = (settings, today) => HABITS.filter(h => isTracked(settings, h.id, today)).map(h => h.id);
+
+export function paramsAt(settings, id, ws) {
+  const hist = settings.habits[id]?.hist || [];
+  let p = null;
+  for (const e of hist) if (e.from <= ws) p = e;
+  return { ...DEFAULTS[id], ...(p || hist[0] || {}) };
+}
+
+// Kind for a habit in a given week ('days' | 'steps' | 'drinks' | 'cal').
+export function kindAt(settings, id, ws) {
+  const k = HABIT[id].kind;
+  if (k !== 'eating') return k;
+  return paramsAt(settings, id, ws).mode === 'cal' ? 'cal' : 'days';
+}
+
+// Set new params for a habit. `from` is a week start. Same-week entries are replaced.
+export function setParams(settings, id, from, params) {
+  const h = settings.habits[id] || (settings.habits[id] = { active: [], hist: [] });
+  const cur = paramsAt(settings, id, from);
+  const next = { ...cur, ...params, from };
+  h.hist = h.hist.filter(e => e.from !== from);
+  h.hist.push(next);
+  h.hist.sort((a, b) => a.from.localeCompare(b.from));
+}
+
+export function setTracked(settings, id, on, ws) {
+  const h = settings.habits[id] || (settings.habits[id] = { active: [], hist: [] });
+  const open = h.active.find(r => r.to == null);
+  if (on && !open) {
+    const same = h.active.find(r => r.to === ws); // re-enabled in the same week
+    if (same) same.to = null; else h.active.push({ from: ws, to: null });
+    if (!h.hist.length) h.hist.push({ ...DEFAULTS[id], from: ws });
+  } else if (!on && open) {
+    if (open.from >= ws) h.active = h.active.filter(r => r !== open); else open.to = ws;
+  }
+}
+
+export function isRestDay(settings, day) {
+  return (settings.rest || []).some(r => r.start <= day && (r.end == null || day <= r.end));
+}
+export function currentRest(settings, today) {
+  return (settings.rest || []).find(r => r.start <= today && (r.end == null || today <= r.end)) || null;
+}
+
+export function weeklyBonus(kind, p) {
+  if (kind === 'days') return T.weeklyBase + T.weeklyPerDayAbove3 * Math.max(0, p.days - 3);
+  if (kind === 'steps') return T.stepsWeeklyBase + T.stepsWeeklyPer1kAbove3k * Math.max(0, Math.floor((p.goal - 3000) / 1000));
+  if (kind === 'cal') return T.calWeeklyBonus;
+  if (kind === 'drinks') return T.drinkWeeklyXP;
+  return 0;
+}
+export const streakMult = s => 1 + Math.min(T.streakCap, T.streakStep * s);
+
+function expectedUnits(kind, p) {
+  if (kind === 'days') return p.days;
+  return T.expectedUnits[kind] || 0;
+}
+
+// logs: { 'YYYY-MM-DD|habit': {day, habit, value, deleted} }
+export function indexLogs(logs) {
+  const idx = {};
+  for (const h of HABITS) idx[h.id] = {};
+  for (const k in logs) {
+    const r = logs[k];
+    if (!r || r.deleted || !idx[r.habit]) continue;
+    idx[r.habit][r.day] = r.value;
+  }
+  return idx;
+}
+
+// The whole simulation. Walks every day from the first tracked week to today.
+export function compute(settings, logs, today) {
+  const idx = indexLogs(logs);
+  const thisWeek = weekStart(today);
+  const xp = { STR: 0, AGI: 0, INT: 0, SPI: 0, STA: 0 };
+  const streak = {}, best = {};
+  const weeks = [];
+  const dayUnits = {};
+  let units = 0, perfect = 0, bestPerfect = 0;
+  const freezeUsed = {};
+  let startWeek = null;
+  for (const h of HABITS) for (const r of settings.habits[h.id]?.active || []) if (!startWeek || r.from < startWeek) startWeek = r.from;
+  const empty = { xp, stats: statSummary(xp, settings, today), streak, best, weeks, units: 0, dayUnits, perfect: 0, bestPerfect: 0, expected: 0, week: {} };
+  if (!startWeek || startWeek > thisWeek) return empty;
+
+  const add = (stat, n) => { xp[stat] = Math.min(maxXP, xp[stat] + n); };
+  let lastActive = startWeek;
+
+  for (let ws = startWeek; ws <= thisWeek; ws = addDays(ws, 7)) {
+    const all7 = weekDays(ws);
+    const days = all7.filter(d => d <= today);
+    const complete = all7[6] < today;
+    const restDays = all7.filter(d => isRestDay(settings, d)).length;
+    const restWeek = restDays >= T.restWeekMinDays;
+    const active = HABITS.filter(h => isActive(settings, h.id, ws));
+    const W = { ws, complete, restWeek, restDays, habits: {}, perfect: false };
+
+    for (const h of active) {
+      const kind = kindAt(settings, h.id, ws);
+      const p = paramsAt(settings, h.id, ws);
+      const s = streak[h.id] || 0;
+      W.habits[h.id] = { kind, p, mult: streakMult(s), streakBefore: s, count: 0, logged: 0, total: 0, xp: 0, perDay: {}, hit: false, bonusGiven: false, target: kind === 'days' ? p.days : null };
+    }
+
+    for (const day of days) {
+      const rest = isRestDay(settings, day);
+      if (rest) lastActive = day;
+      let du = 0;
+      for (const h of active) {
+        const H = W.habits[h.id], v = idx[h.id][day];
+        if (v != null) { H.perDay[day] = v; lastActive = day; }
+        const give = n => { if (!rest) { const g = n * H.mult; add(h.stat, g); H.xp += g; } };
+        if (H.kind === 'days') {
+          if (v != null && v > 0) {
+            H.count++; give(T.dailyXP); if (!rest) du++;
+            if (H.count === H.p.days && !rest) { give(weeklyBonus('days', H.p)); H.bonusGiven = true; }
+          }
+        } else if (H.kind === 'steps') {
+          if (v != null) { H.logged++; H.total += v; if (v >= H.p.goal) { H.count++; give(T.dailyXP); if (!rest) du++; } }
+        } else if (H.kind === 'cal') {
+          if (v != null) { H.logged++; H.total += v; if (v <= H.p.max) { H.count++; give(T.dailyXP); if (!rest) du++; } }
+        } else if (H.kind === 'drinks') {
+          if (v != null) H.total += v;
+          if (!rest && H.total <= H.p.budget) du++;
+        }
+      }
+      units += du; dayUnits[day] = du;
+      // Decay: after 7 days without any log (rest days count as activity), lose a level per week.
+      const gap = diffDays(day, lastActive);
+      if (gap >= T.decayAfterDays && gap % 7 === 0) {
+        for (const h of active) {
+          const li = levelInfo(xp[h.stat]);
+          xp[h.stat] = li.level > 1 ? Math.max(0, xp[h.stat] - levelCost(li.level - 1)) : 0;
+        }
+      }
+    }
+
+    // Weekly results
+    let allHit = active.length > 0;
+    for (const h of active) {
+      const H = W.habits[h.id];
+      H.avg = H.logged ? H.total / H.logged : 0;
+      // Only day-count targets can be hit mid-week; averages and the drink budget are settled when the week ends.
+      if (H.kind === 'days') H.hit = H.count >= H.p.days;
+      else if (!complete) H.hit = false;
+      else if (H.kind === 'steps') H.hit = H.logged >= T.avgMinLoggedDays && H.avg >= H.p.goal;
+      else if (H.kind === 'cal') H.hit = H.logged >= T.avgMinLoggedDays && H.avg <= H.p.max;
+      else if (H.kind === 'drinks') H.hit = H.total <= H.p.budget;
+      H.onTrack = H.kind === 'drinks' ? H.total <= H.p.budget
+        : H.kind === 'steps' ? (H.logged ? H.avg >= H.p.goal : false)
+        : H.kind === 'cal' ? (H.logged ? H.avg <= H.p.max : false) : H.hit;
+      if (complete && H.kind !== 'days' && H.hit && !restWeek) {
+        const g = weeklyBonus(H.kind, H.p) * H.mult; add(h.stat, g); H.xp += g; H.bonusGiven = true;
+      }
+      if (!(complete ? H.hit : H.hit || H.onTrack)) allHit = false;
+    }
+
+    if (complete) {
+      const yr = yearOf(ws);
+      const freeze = restWeek && (freezeUsed[yr] || 0) < T.freezeWeeksPerYear;
+      if (freeze) freezeUsed[yr] = (freezeUsed[yr] || 0) + 1;
+      W.frozen = freeze;
+      for (const h of active) {
+        const H = W.habits[h.id];
+        if (!freeze) streak[h.id] = H.hit ? (streak[h.id] || 0) + 1 : 0;
+        best[h.id] = Math.max(best[h.id] || 0, streak[h.id] || 0);
+        H.streakAfter = streak[h.id] || 0;
+      }
+      if (!freeze) perfect = allHit ? perfect + 1 : 0;
+      bestPerfect = Math.max(bestPerfect, perfect);
+      W.perfect = allHit;
+    } else {
+      // Current week: show the streak including this week once its target is already hit.
+      for (const h of active) {
+        const H = W.habits[h.id];
+        H.streakShown = (streak[h.id] || 0) + (H.kind === 'days' && H.hit ? 1 : 0);
+      }
+      W.perfectSoFar = allHit;
+    }
+    W.levels = Object.fromEntries(STATS.map(s => [s, levelInfo(xp[s]).level]));
+    weeks.push(W);
+  }
+
+  // Expected boss units for one on-track week, from this week's settings.
+  let expected = 0;
+  for (const h of HABITS) if (isActive(settings, h.id, thisWeek)) expected += expectedUnits(kindAt(settings, h.id, thisWeek), paramsAt(settings, h.id, thisWeek));
+
+  return {
+    xp, stats: statSummary(xp, settings, today), streak, best, weeks, units, dayUnits,
+    perfect, bestPerfect, expected: Math.max(1, expected),
+    week: Object.fromEntries(weeks.map(w => [w.ws, w])),
+    freezeUsed,
+  };
+}
+
+export function statSummary(xp, settings, today) {
+  const out = {};
+  let sum = 0, n = 0;
+  for (const s of STATS) {
+    const tracked = isTracked(settings, STAT_HABIT[s], today);
+    const li = levelInfo(xp[s] || 0);
+    const level = tracked ? li.level : T.untrackedLevel;
+    out[s] = { ...li, level, tracked, xp: xp[s] || 0 };
+    if (tracked) { sum += level; n++; }
+  }
+  out.charLevel = n ? Math.floor(sum / n) : 1;
+  out.totalXP = STATS.reduce((a, s) => a + (xp[s] || 0), 0);
+  return out;
+}
+
+// Habits still worth logging today (used by the evening reminder).
+export function remainingToday(settings, logs, today) {
+  if (isRestDay(settings, today)) return [];
+  const idx = indexLogs(logs), ws = weekStart(today);
+  const out = [];
+  for (const h of HABITS) {
+    if (!isActive(settings, h.id, ws) || h.kind === 'drinks') continue;
+    if (idx[h.id][today] != null) continue;
+    const kind = kindAt(settings, h.id, ws), p = paramsAt(settings, h.id, ws);
+    if (kind === 'days') {
+      const count = weekDays(ws).filter(d => d <= today && idx[h.id][d] > 0).length;
+      if (count >= p.days) continue;
+    }
+    out.push(h.id);
+  }
+  return out;
+}
+
+// Day-count habits whose weekly target needs a log on every remaining day (including today).
+export function streaksAtRisk(settings, logs, today, result) {
+  const idx = indexLogs(logs), ws = weekStart(today);
+  const left = 7 - diffDays(today, ws);
+  const out = [];
+  for (const h of HABITS) {
+    if (!isActive(settings, h.id, ws) || kindAt(settings, h.id, ws) !== 'days') continue;
+    if ((result?.streak?.[h.id] || 0) < 1) continue;
+    const p = paramsAt(settings, h.id, ws);
+    const count = weekDays(ws).filter(d => d <= today && idx[h.id][d] > 0).length;
+    const need = p.days - count;
+    if (need > 0 && need >= left && idx[h.id][today] == null) out.push(h.id);
+  }
+  return out;
+}

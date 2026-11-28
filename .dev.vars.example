@@ -1,0 +1,4 @@
+DEV_LOGIN=1
+# Optional, for testing reminders locally (make keys with: node scripts/vapid-keys.mjs)
+# VAPID_PUBLIC_KEY=...
+# VAPID_PRIVATE_JWK='{...}'

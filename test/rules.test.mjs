@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compute, newSettings, setTracked, setParams, levelInfo, remainingToday, streaksAtRisk } from '../public/js/rules.js';
+import { startRun, act, advance, applyRun, newGame, bossAllowance } from '../public/js/combat.js';
+import { weekStart, addDays } from '../public/js/dates.js';
+
+const W1 = '2026-11-02'; // a Monday
+const log = (logs, day, habit, value = 1) => { logs[`${day}|${habit}`] = { day, habit, value, updatedAt: 1 }; };
+
+function setup(habits) {
+  const s = newSettings(W1);
+  for (const [id, p] of Object.entries(habits)) { setTracked(s, id, true, W1); if (p) setParams(s, id, W1, p); }
+  return s;
+}
+
+test('week start is Monday', () => {
+  assert.equal(weekStart('2026-11-08'), '2026-11-02'); // Sunday
+  assert.equal(weekStart('2026-11-02'), '2026-11-02');
+});
+
+test('daily + weekly XP for a day habit', () => {
+  const s = setup({ exercise: { days: 3 } });
+  const logs = {};
+  log(logs, W1, 'exercise'); log(logs, addDays(W1, 2), 'exercise'); log(logs, addDays(W1, 4), 'exercise');
+  const r = compute(s, logs, addDays(W1, 6));
+  assert.equal(r.xp.STR, 30 + 30); // 3 x 10 daily + 30 weekly (target 3 = no extra)
+  const r2 = compute(s, logs, addDays(W1, 7));
+  assert.equal(r2.streak.exercise, 1);
+});
+
+test('bigger target pays a bigger weekly bonus', () => {
+  const s = setup({ reading: { days: 5 } });
+  const logs = {};
+  for (let i = 0; i < 5; i++) log(logs, addDays(W1, i), 'reading');
+  assert.equal(compute(s, logs, addDays(W1, 6)).xp.INT, 50 + 40);
+});
+
+test('streak multiplier applies in the second week', () => {
+  const s = setup({ exercise: { days: 3 } });
+  const logs = {};
+  for (const w of [0, 7]) for (const d of [0, 1, 2]) log(logs, addDays(W1, w + d), 'exercise');
+  const r = compute(s, logs, addDays(W1, 13));
+  assert.equal(r.xp.STR, 60 + 66); // second week x1.1
+});
+
+test('steps: daily goal days and weekly average', () => {
+  const s = setup({ steps: { goal: 7000 } });
+  const logs = {};
+  [8000, 6000, 9000, 7500, 7000].forEach((v, i) => log(logs, addDays(W1, i), 'steps', v));
+  const r = compute(s, logs, addDays(W1, 7));
+  // 4 goal days x10 + weekly avg 7500 >= 7000 -> +50
+  assert.equal(r.xp.AGI, 40 + 50);
+  assert.equal(r.week[W1].habits.steps.hit, true);
+});
+
+test('drinking: 60 XP for a week under budget', () => {
+  const s = setup({ drinking: { budget: 7 } });
+  const logs = {};
+  log(logs, W1, 'drinking', 3); log(logs, addDays(W1, 3), 'drinking', 2);
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 60);
+  log(logs, addDays(W1, 5), 'drinking', 5);
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 0);
+});
+
+test('calorie mode', () => {
+  const s = setup({ eating: { mode: 'cal', max: 2000 } });
+  const logs = {};
+  [1800, 1900, 2100, 1950].forEach((v, i) => log(logs, addDays(W1, i), 'eating', v));
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.STA, 30 + 50);
+});
+
+test('rest days earn no XP and rest weeks freeze streaks', () => {
+  const s = setup({ exercise: { days: 3 } });
+  const logs = {};
+  for (const d of [0, 1, 2]) log(logs, addDays(W1, d), 'exercise');
+  s.rest = [{ start: addDays(W1, 7), end: addDays(W1, 13) }];
+  log(logs, addDays(W1, 8), 'exercise');
+  const r = compute(s, logs, addDays(W1, 14));
+  assert.equal(r.xp.STR, 60);
+  assert.equal(r.streak.exercise, 1); // frozen, not broken
+});
+
+test('decay after 7 days with no log, floor level 1', () => {
+  const s = setup({ exercise: { days: 3 } });
+  const logs = {};
+  for (let w = 0; w < 4; w++) for (const d of [0, 1, 2]) log(logs, addDays(W1, w * 7 + d), 'exercise');
+  const before = compute(s, logs, addDays(W1, 27)).stats.STR.level;
+  const after = compute(s, logs, addDays(W1, 27 + 14)).stats.STR.level;
+  assert.ok(before >= 3, 'should level up');
+  assert.ok(after < before, 'should decay');
+  const long = compute(s, logs, addDays(W1, 400)).stats.STR.level;
+  assert.equal(long, 1);
+});
+
+test('levels', () => {
+  assert.equal(levelInfo(0).level, 1);
+  assert.equal(levelInfo(60).level, 2);
+});
+
+test('reminder helpers', () => {
+  const s = setup({ exercise: { days: 3 }, drinking: null });
+  const logs = {};
+  assert.deepEqual(remainingToday(s, logs, W1), ['exercise']);
+  log(logs, W1, 'exercise');
+  assert.deepEqual(remainingToday(s, logs, W1), []);
+  const s2 = setup({ exercise: { days: 3 } });
+  const l2 = {};
+  for (const d of [0, 1, 2]) log(l2, addDays(W1, d), 'exercise');
+  const r = compute(s2, l2, addDays(W1, 11));
+  // week 2: nothing logged by Friday (4 days used), 3 needed, 3 left
+  assert.deepEqual(streaksAtRisk(s2, l2, addDays(W1, 11), r), ['exercise']);
+});
+
+test('a run can be played to the end', () => {
+  const s = setup({ exercise: { days: 3 }, reading: { days: 3 } });
+  const logs = {};
+  for (let d = 0; d < 7; d++) { log(logs, addDays(W1, d), 'exercise'); log(logs, addDays(W1, d), 'reading'); }
+  const r = compute(s, logs, addDays(W1, 6));
+  let game = newGame(0);
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const ctx = { stats: r.stats, game, units: r.units, expected: r.expected, rng };
+  assert.ok(bossAllowance(ctx) >= 1, 'a full on-track week opens the whole boss');
+  const run = startRun(ctx);
+  let guard = 0;
+  while (!run.over && guard++ < 500) {
+    if (run.phase === 'between') { advance(run); continue; }
+    act(run, run.player.hp < run.player.maxHP * 0.4 && run.player.skills.find(x => x.id === 'mend') ? 'mend' : 'attack');
+  }
+  assert.ok(run.over);
+  game = applyRun(game, run, r.units);
+  assert.ok(['dead', 'bossKilled', 'bossRetreat', 'noBoss'].includes(run.result));
+});

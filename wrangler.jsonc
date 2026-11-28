@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "journey",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "journey", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    // Public values. The Google client ID is not a secret.
+    "GOOGLE_CLIENT_ID": "",
+    "ALLOWED_EMAILS": "",
+    "VAPID_PUBLIC_KEY": "",
+    "VAPID_SUBJECT": "https://journey.nross11.workers.dev"
+    // Secret (set with `wrangler secret put VAPID_PRIVATE_JWK`): the private half of the push key.
+  },
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true }
+}
