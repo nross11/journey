@@ -137,5 +137,5 @@ test('the boss is tuned to be beatable after one on-track week, at full health e
 
 test('old saves drop saved boss damage', () => {
   const g = migrateGame({ boss: { loop: 1, dmg: 0.6, unitsAtStart: 3, kills: 1 }, inventory: [], equipped: {}, runs: 4, wins: 1, tutorialDone: true });
-  assert.equal(g.v, 2); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
+  assert.equal(g.v, 3); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
 });

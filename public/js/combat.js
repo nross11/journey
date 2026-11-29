@@ -46,12 +46,13 @@ export const TUNE = {
   simRuns: 240,
 };
 export function newGame() {
-  return { v: 2, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 };
+  return { v: 3, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 };
 }
 // Older saves kept boss damage between runs; that is gone now.
 export function migrateGame(g) {
   if (!g) return newGame();
-  if (!g.v || g.v < 2) g = { ...g, v: 2, boss: { loop: g.boss?.loop || 0, kills: g.boss?.kills || 0, s: null, setDay: null } };
+  // v3: level costs changed, so a boss set under the old numbers is re-set once.
+  if (!g.v || g.v < 3) g = { ...g, v: 3, boss: { loop: g.boss?.loop || 0, kills: g.boss?.kills || 0, s: null, setDay: null } };
   return g;
 }
 
