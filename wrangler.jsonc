@@ -9,7 +9,7 @@
   ],
   "vars": {
     // Public values. The Google client ID is not a secret.
-    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "157259419437-h61vo4ltveclsn7kd5re2c366te422m8.apps.googleusercontent.com",
     "ALLOWED_EMAILS": "",
     "VAPID_PUBLIC_KEY": "BBXliFOoYtbD0PEGlZy3ckLxVX1b3L9Sl-r31vU12jj1Xca-p9anbcGTgcL6690pPKJw4879ONTN7FzimWQImig",
     "VAPID_SUBJECT": "https://journey.nross11.workers.dev"
@@ -24,7 +24,7 @@
     ],
     "vars": {
       "PREVIEW": "1",
-      "GOOGLE_CLIENT_ID": "",
+      "GOOGLE_CLIENT_ID": "157259419437-h61vo4ltveclsn7kd5re2c366te422m8.apps.googleusercontent.com",
       "ALLOWED_EMAILS": "",
       "VAPID_PUBLIC_KEY": "BBXliFOoYtbD0PEGlZy3ckLxVX1b3L9Sl-r31vU12jj1Xca-p9anbcGTgcL6690pPKJw4879ONTN7FzimWQImig",
       "VAPID_SUBJECT": "https://journey.nross11.workers.dev"
