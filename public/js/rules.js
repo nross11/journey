@@ -159,7 +159,7 @@ export function compute(settings, logs, today) {
   if (!startWeek || startWeek > thisWeek) return empty;
 
   const add = (stat, n) => { xp[stat] = Math.min(maxXP, xp[stat] + n); };
-  let lastActive = startWeek;
+  const lastActive = {}; // per habit: last day it was logged (or a rest day)
 
   for (let ws = startWeek; ws <= thisWeek; ws = addDays(ws, 7)) {
     const all7 = weekDays(ws);
@@ -179,11 +179,11 @@ export function compute(settings, logs, today) {
 
     for (const day of days) {
       const rest = isRestDay(settings, day);
-      if (rest) lastActive = day;
+      for (const h of active) { if (lastActive[h.id] == null) lastActive[h.id] = ws; if (rest || h.kind === 'drinks') lastActive[h.id] = day; }
       let du = 0;
       for (const h of active) {
         const H = W.habits[h.id], v = idx[h.id][day];
-        if (v != null) { H.perDay[day] = v; lastActive = day; }
+        if (v != null) { H.perDay[day] = v; lastActive[h.id] = day; }
         const give = n => { if (!rest) { const g = n * H.mult; add(h.stat, g); H.xp += g; } };
         if (H.kind === 'days') {
           if (v != null && v > 0) {
@@ -200,10 +200,11 @@ export function compute(settings, logs, today) {
         }
       }
       units += du; dayUnits[day] = du;
-      // Decay: after 7 days without any log (rest days count as activity), lose a level per week.
-      const gap = diffDays(day, lastActive);
-      if (gap >= T.decayAfterDays && gap % 7 === 0) {
-        for (const h of active) {
+      // Decay, per habit: after 7 days without a log of that habit (rest days count), its stat loses a level per week.
+      // Drinking never decays: not logging a drink means you didn't drink.
+      for (const h of active) {
+        const gap = diffDays(day, lastActive[h.id]);
+        if (gap >= T.decayAfterDays && gap % 7 === 0) {
           const li = levelInfo(xp[h.stat]);
           xp[h.stat] = li.level > 1 ? Math.max(0, xp[h.stat] - levelCost(li.level - 1)) : 0;
         }

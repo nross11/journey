@@ -92,6 +92,18 @@ test('decay after 7 days with no log, floor level 1', () => {
   assert.equal(long, 1);
 });
 
+test('decay is per habit, and drinking never decays', () => {
+  const s = setup({ exercise: { days: 3 }, reading: { days: 3 }, drinking: { budget: 7 } });
+  const logs = {};
+  for (let w = 0; w < 4; w++) for (const d of [0, 1, 2]) { log(logs, addDays(W1, w * 7 + d), 'exercise'); log(logs, addDays(W1, w * 7 + d), 'reading'); }
+  for (let w = 4; w < 6; w++) for (const d of [0, 1, 2]) log(logs, addDays(W1, w * 7 + d), 'exercise'); // reading stops
+  const mid = compute(s, logs, addDays(W1, 27));
+  const end = compute(s, logs, addDays(W1, 41));
+  assert.ok(end.stats.STR.level > mid.stats.STR.level, 'exercise keeps growing');
+  assert.ok(end.stats.INT.level < mid.stats.INT.level, 'reading decays on its own');
+  assert.ok(end.stats.SPI.level >= mid.stats.SPI.level, 'no drinks logged is not a reason to decay');
+});
+
 test('levels', () => {
   assert.equal(levelInfo(0).level, 1);
   assert.equal(levelInfo(60).level, 2);
