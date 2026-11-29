@@ -245,7 +245,7 @@ export function recapFor(settings, logs, day) {
   if (!W) return null;
   const hs = Object.values(W.habits);
   const hit = hs.filter(h => h.hit || h.onTrack).length;
-  return `Week recap: ${hit} of ${hs.length} targets hit or on track. Level ${r.stats.charLevel}. ${r.perfect ? `${r.perfect} perfect week${r.perfect === 1 ? '' : 's'} in a row.` : ''}`.trim();
+  return `Week recap: ${hit} of ${hs.length} targets hit or on track. Level ${r.stats.charLevel}.`;
 }
 
 async function loadUserData(env, userId) {

@@ -33,6 +33,7 @@ export const T = {
   calWeeklyBonus: 50,
   drinkWeeklyXP: 60,
   streakStep: 0.10, streakCap: 0.50,
+  allOnTrackBonus: 0.10, // a finished week with every target hit earns +10% on all of that week's XP
   avgMinLoggedDays: 4, // steps/calorie weekly average needs at least this many logged days
   restWeekMinDays: 4, // a week with this many rest days counts as a rest week
   freezeWeeksPerYear: 4,
@@ -229,6 +230,10 @@ export function compute(settings, logs, today) {
         const g = weeklyBonus(H.kind, H.p) * H.mult; add(h.stat, g); H.xp += g; H.bonusGiven = true;
       }
       if (!(complete ? H.hit : H.hit || H.onTrack)) allHit = false;
+    }
+    if (complete && allHit && !restWeek) {
+      W.allBonus = 0;
+      for (const h of active) { const H = W.habits[h.id], g = H.xp * T.allOnTrackBonus; add(h.stat, g); H.xp += g; W.allBonus += g; }
     }
 
     if (complete) {

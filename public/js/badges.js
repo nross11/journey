@@ -1,0 +1,67 @@
+// Streak badges: one shield per tracked habit. The metal is the habit's XP multiplier tier,
+// a chain links them in the weakest badge's metal, and a banner unfurls when every habit is on track.
+import { store } from './store.js';
+import { HABITS, isActive, streakMult, T } from './rules.js';
+import { weekStart, todayStr } from './dates.js';
+import { esc, fmt } from './ui.js';
+
+export const METALS = ['iron', 'bronze', 'silver', 'gold'];
+// Streak weeks -> tier. Each week adds +10% (cap +50%): iron = none, bronze = +10-20%, silver = +30-40%, gold = +50%.
+export const tierOf = streak => (streak >= 5 ? 3 : streak >= 3 ? 2 : streak >= 1 ? 1 : 0);
+
+const ICON = {
+  exercise: '<path d="M12 2.5v12.5M8 15h8M12 15v4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M12 2.5l1.6 2.2v10.3h-3.2V4.7z" fill="currentColor"/><circle cx="12" cy="20.8" r="1.6" fill="currentColor"/>',
+  steps: '<path d="M8 3h6v8.5l5.2 3.1c.6.4.8.9.8 1.5V19H8z" fill="currentColor"/><path d="M7 20.5h13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  reading: '<path d="M3.5 5.5c3-.8 6-.4 8.5 1.3 2.5-1.7 5.5-2.1 8.5-1.3v13c-3-.8-6-.4-8.5 1.3-2.5-1.7-5.5-2.1-8.5-1.3z" fill="currentColor"/><path d="M12 6.8v13" stroke="#000" stroke-opacity=".35" stroke-width="1.4"/>',
+  drinking: '<path d="M6.5 3h11v3.5a5.5 5.5 0 01-11 0z" fill="currentColor"/><path d="M12 12v6M8 20.5h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  eating: '<path d="M4.5 19.5C4.5 10 10.5 4 20 4c0 9.5-6 15.5-15.5 15.5z" fill="currentColor"/><path d="M4.5 19.5L14 10" stroke="#000" stroke-opacity=".35" stroke-width="1.5" stroke-linecap="round"/>',
+};
+const GRAD = { iron: ['#8a8e96', '#4a4d55'], bronze: ['#e0a06a', '#8a4f26'], silver: ['#f4f7fa', '#9aa2ab'], gold: ['#ffe9a3', '#c8902c'] };
+const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(GRAD).map(([m, [a, b]]) =>
+  `<linearGradient id="bm-${m}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${a}" stop-opacity=".85"/></linearGradient>`).join('')}</defs></svg>`;
+const SHIELD = 'M32 2.5L60 11v26c0 19-12.5 30.5-28 36.5C16.5 67.5 4 56 4 37V11z';
+
+function shield(h, streak, tier, big) {
+  const m = METALS[tier];
+  return `<svg class="shield ${m}" viewBox="0 0 64 76" aria-hidden="true">
+    <path class="rim" d="${SHIELD}"/>
+    <path class="field" d="${SHIELD}" transform="translate(32 38) scale(.8) translate(-32 -38)"/>
+    <g class="ico" transform="translate(${big ? 20 : 18} ${big ? 13 : 12}) scale(${big ? 1 : 1.17})">${ICON[h.id]}</g>
+    ${big ? `<text class="num" x="32" y="56" text-anchor="middle">${streak}</text>` : ''}
+  </svg>`;
+}
+
+// Progress toward this week's target, as a number and a unit.
+function progress(h, H) {
+  const k = H.kind, p = H.p, kfmt = n => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : fmt(n));
+  if (k === 'days') return [`${H.count}/${p.days}`, h.id === 'exercise' ? 'workouts' : 'days'];
+  if (k === 'steps') return [H.logged ? kfmt(H.avg) : '–', `avg / ${kfmt(p.goal)}`];
+  if (k === 'cal') return [H.logged ? kfmt(H.avg) : '–', `avg / ${kfmt(p.max)}`];
+  return [`${H.total}/${p.budget}`, 'drinks'];
+}
+
+export function badgeRow(app, size = 'sm') {
+  const r = app.result, s = store.settings, T0 = todayStr(), ws = weekStart(T0), W = r.week[ws];
+  const hs = HABITS.filter(h => isActive(s, h.id, ws) && W?.habits[h.id]);
+  if (!hs.length) return '';
+  const big = size === 'lg';
+  const items = hs.map(h => {
+    const H = W.habits[h.id], streak = r.streak[h.id] || 0, tier = tierOf(streak);
+    return { h, H, streak, tier, pct: Math.round((streakMult(streak) - 1) * 100) };
+  });
+  const chain = METALS[Math.min(...items.map(i => i.tier))];
+  const all = !W.complete && W.perfectSoFar;
+  const cells = items.map(({ h, H, streak, tier, pct }) => {
+    const [a, b] = progress(h, H);
+    const label = `${h.name}: ${streak} week streak, ${METALS[tier]}${pct ? `, +${pct}% XP` : ''}`;
+    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat})" role="img" aria-label="${esc(label)}">
+      ${shield(h, streak, tier, big)}
+      ${big ? `<span class="pct">${pct ? `+${pct}%` : ''}</span><b class="tnum">${esc(a)}</b><small>${esc(b)}</small>` : `<span class="sn tnum">${streak}</span>`}
+    </div>`;
+  }).join('');
+  return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
+    <div class="chain ${chain}" aria-hidden="true"></div>
+    <div class="badges" style="--n:${items.length}">${cells}</div>
+    ${all ? `<div class="ribbon"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
+  </div>`;
+}

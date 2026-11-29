@@ -1,11 +1,12 @@
 // The daily log screen: one day with back/forward arrows, the small hero, and a card per habit.
-// Each card: name + stat level + log control, then this week's progress and streak, then XP to the next stat level.
+// Each card: name + stat level + log control, then this week's progress, then XP to the next stat level.
 import { store, getLog, setLog } from './store.js';
 import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME } from './rules.js';
 import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr, dowLetter } from './dates.js';
 import { esc, fmt, icon, toast, bindHold, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Push from './push.js';
+import { badgeRow } from './badges.js';
 
 export function html(app) {
   const r = app.result, s = store.settings, D = app.day, T = todayStr();
@@ -17,24 +18,20 @@ export function html(app) {
   const rest = isRestDay(s, D);
   const restNow = currentRest(s, T);
 
-  let out = `<div class="dayhead">
+  // Character frame: the hero, level and streak badges. The date arrows sit below it because they only move the cards.
+  let out = `<section class="herostrip frame" id="herostrip">
+    <div class="portrait" id="portrait"></div>
+    <div class="frame-info">
+      <div class="lvl">Level ${st.charLevel}${restNow ? ' <span class="chip rest">Resting</span>' : ''}</div>
+      <div class="xpbar" aria-hidden="true"><i style="width:${Math.round(avgFrac * 100)}%"></i></div>
+      ${badgeRow(app, 'sm')}
+    </div>
+  </section>
+  <div class="dayhead">
     <button class="iconbtn" data-day="-1" aria-label="Previous day">${icon('left')}</button>
     <div class="title"><b>${esc(prettyDay(D, T))}</b><small>${D === T ? esc(shortDate(D)) : `<button class="linkbtn" data-day="today">Back to today</button>`}</small></div>
     <button class="iconbtn" data-day="1" aria-label="Next day" ${D >= T ? 'disabled' : ''}>${icon('right')}</button>
-  </div>
-  <section class="herostrip" id="herostrip">
-    <div class="portrait" id="portrait"></div>
-    <div>
-      <div class="lvl">Level ${st.charLevel}</div>
-      <div class="sub tnum">${fmt(st.totalXP)} XP earned</div>
-      <div class="xpbar" aria-hidden="true"><i style="width:${Math.round(avgFrac * 100)}%"></i></div>
-      <div class="chips">
-        <span class="chip perfect" title="Weeks in a row hitting every target">${icon('gem')}<b class="tnum">${r.perfect}</b> perfect week${r.perfect === 1 ? '' : 's'}</span>
-        ${W && !W.complete && tracked.length ? (W.perfectSoFar ? '<span class="chip ok">On track this week</span>' : '') : ''}
-        ${restNow ? `<span class="chip rest">Resting</span>` : ''}
-      </div>
-    </div>
-  </section>`;
+  </div>`;
 
   if (rest) out += `<div class="banner rest"><span class="grow">${D === T ? 'You are resting.' : 'This was a rest day.'} Logs earn no XP, streaks are frozen and there's no decay.</span></div>`;
   out += Push.bannerHtml(app);
@@ -46,7 +43,6 @@ export function html(app) {
   return out;
 }
 
-const streakHtml = n => `<span class="streak ${n ? '' : 'zero'}" title="Weeks in a row hitting this target">${icon('flame')}${n} wk</span>`;
 
 // What a target says, for the "new target starts Monday" note.
 function targetText(kind, p) {
@@ -111,7 +107,6 @@ function xpLine(app, stat) {
 function card(app, h, H, D, T, ws, rest) {
   const s = store.settings;
   const v = getLog(D, h.id);
-  const streak = H.streakShown ?? H.streakAfter ?? 0;
   const lv = app.result.stats[h.stat];
   const days = weekDays(ws);
   const k = H.kind, p = H.p;
@@ -148,7 +143,7 @@ function card(app, h, H, D, T, ws, rest) {
       <div class="h-name"><h3>${esc(h.name)}</h3><span class="statchip" title="${STAT_NAME[h.stat]} level ${lv.level}">${h.stat} ${lv.level}</span>${sub ? `<small>${sub}</small>` : ''}</div>
       <div class="h-ctl">${ctl}</div>
     </div>
-    <div class="h-week">${week}<span class="h-prog">${prog}${restNote ? `<span class="faint">${restNote}</span>` : ''}</span>${streakHtml(streak)}</div>
+    <div class="h-week">${week}<span class="h-prog">${prog}${restNote ? `<span class="faint">${restNote}</span>` : ''}</span></div>
     ${pendingNote(h, ws, T)}
     ${xpLine(app, h.stat)}
   </article>`;

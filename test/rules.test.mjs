@@ -40,7 +40,7 @@ test('streak multiplier applies in the second week', () => {
   const logs = {};
   for (const w of [0, 7]) for (const d of [0, 1, 2]) log(logs, addDays(W1, w + d), 'exercise');
   const r = compute(s, logs, addDays(W1, 13));
-  assert.equal(r.xp.STR, 60 + 66); // second week x1.1
+  assert.equal(r.xp.STR, 66 + 66); // week 1: 60 +10% all-on-track; week 2 (in progress): 60 x1.1 streak
 });
 
 test('steps: daily goal days and weekly average', () => {
@@ -49,7 +49,7 @@ test('steps: daily goal days and weekly average', () => {
   [8000, 6000, 9000, 7500, 7000].forEach((v, i) => log(logs, addDays(W1, i), 'steps', v));
   const r = compute(s, logs, addDays(W1, 7));
   // 4 goal days x10 + weekly avg 7500 >= 7000 -> +50
-  assert.equal(r.xp.AGI, 40 + 50);
+  assert.equal(r.xp.AGI, 99); // (40 + 50) +10% all-on-track
   assert.equal(r.week[W1].habits.steps.hit, true);
 });
 
@@ -57,7 +57,7 @@ test('drinking: 60 XP for a week under budget', () => {
   const s = setup({ drinking: { budget: 7 } });
   const logs = {};
   log(logs, W1, 'drinking', 3); log(logs, addDays(W1, 3), 'drinking', 2);
-  assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 60);
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 66);
   log(logs, addDays(W1, 5), 'drinking', 5);
   assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 0);
 });
@@ -66,7 +66,7 @@ test('calorie mode', () => {
   const s = setup({ eating: { mode: 'cal', max: 2000 } });
   const logs = {};
   [1800, 1900, 2100, 1950].forEach((v, i) => log(logs, addDays(W1, i), 'eating', v));
-  assert.equal(compute(s, logs, addDays(W1, 7)).xp.STA, 30 + 50);
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.STA, 88);
 });
 
 test('rest days earn no XP and rest weeks freeze streaks', () => {
@@ -76,7 +76,7 @@ test('rest days earn no XP and rest weeks freeze streaks', () => {
   s.rest = [{ start: addDays(W1, 7), end: addDays(W1, 13) }];
   log(logs, addDays(W1, 8), 'exercise');
   const r = compute(s, logs, addDays(W1, 14));
-  assert.equal(r.xp.STR, 60);
+  assert.equal(r.xp.STR, 66); // week 1 with the all-on-track +10%; the rest week earns nothing
   assert.equal(r.streak.exercise, 1); // frozen, not broken
 });
 

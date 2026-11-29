@@ -316,3 +316,50 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .tree li.cur .tl{color:var(--sc)}
 .tree li.cur .xpbar i{background:var(--sc)}
 .tree li.cur small{color:var(--muted);font-size:12px}
+
+/* ---------- streak badges ---------- */
+.badgerow{position:relative;padding:2px 0}
+.badgerow .badges{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;justify-items:center}
+.badgerow .chain{position:absolute;left:8%;right:8%;height:8px;top:var(--chain-y,38%);
+  background:radial-gradient(ellipse 5px 3px at 6px 4px,transparent 2px,var(--metal) 2.2px,var(--metal) 3.4px,transparent 3.6px) 0 0/12px 8px repeat-x;opacity:.95}
+.chain.iron,.badge.iron{--metal:#6e727a;--metal-hi:#a3a8b0}
+.chain.bronze,.badge.bronze{--metal:#b5733f;--metal-hi:#e8ab74}
+.chain.silver,.badge.silver{--metal:#c3cad2;--metal-hi:#f4f7fa}
+.chain.gold,.badge.gold{--metal:#e3b14a;--metal-hi:#ffe9a3}
+.badge{position:relative;display:grid;justify-items:center;text-align:center;min-width:0;width:100%}
+.shield{display:block;width:100%;height:auto;overflow:visible}
+.shield .rim{stroke:rgba(0,0,0,.45);stroke-width:1.2}
+.shield.iron .rim{fill:url(#bm-iron)} .shield.bronze .rim{fill:url(#bm-bronze)} .shield.silver .rim{fill:url(#bm-silver)} .shield.gold .rim{fill:url(#bm-gold)}
+.shield .field{fill:#221e29;stroke:rgba(0,0,0,.5);stroke-width:1.4}
+.shield .ico{color:var(--metal-hi)}
+.shield.iron .ico{color:#9a9ea6}
+.shield .num{font:800 17px var(--body);fill:var(--metal-hi);font-variant-numeric:lining-nums tabular-nums}
+.badge.gold .shield{filter:drop-shadow(0 0 6px rgba(255,200,90,.55))}
+.badge.silver .shield{filter:drop-shadow(0 0 4px rgba(220,235,255,.3))}
+.badge.iron .shield{opacity:.85}
+.badgerow.sm{--chain-y:40%}
+.badgerow.sm .badge{max-width:44px}
+.badgerow.sm .sn{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);min-width:18px;padding:1px 5px;border-radius:99px;font:800 11px/1.3 var(--body);background:var(--ink);border:1px solid var(--metal);color:var(--metal-hi)}
+.badgerow.lg{--chain-y:22%;margin:4px 0 18px}
+.badgerow.lg .badge{max-width:66px}
+.badgerow.lg .pct{font:800 11px/1 var(--body);color:var(--metal-hi);min-height:11px;margin:5px 0 3px}
+.badgerow.lg .badge b{font-size:16px;line-height:1.1}
+.badgerow.lg .badge small{font-size:11.5px;color:var(--muted);line-height:1.2}
+.ribbon{position:relative;margin:8px auto 0;width:max-content;max-width:100%;padding:4px 22px;font:700 13px/1.2 var(--display);letter-spacing:.06em;color:#ffe6a6;
+  background:linear-gradient(180deg,#a63a3a,#6e2028);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%);
+  transform-origin:center;animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.badgerow.sm .ribbon{font-size:11px;padding:2px 16px;margin-top:6px}
+@keyframes unfurl{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+
+/* ---------- Quests character frame ---------- */
+.frame{grid-template-columns:96px 1fr;align-items:center;margin:0 0 12px;padding:10px 12px 12px 10px;
+  background:radial-gradient(140% 120% at 0% 0%,#352f3f 0%,var(--ink-2) 60%);border-color:#4a4256;box-shadow:inset 0 0 0 1px rgba(255,230,170,.05)}
+.frame .frame-info{min-width:0;display:grid;gap:8px}
+.frame .lvl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frame .xpbar{margin-top:0}
+.frame .badgerow{margin-top:2px}
+.frame + .dayhead{margin-bottom:12px}
+.hsum{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;margin:2px 0 6px}
+.lvline{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted);border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.lvline .spark{width:90px;height:20px}
+.badgerow.lg{margin-bottom:14px}
