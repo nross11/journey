@@ -6,6 +6,9 @@ import { esc, fmt, toast, statVar } from './ui.js';
 import * as Push from './push.js';
 import { signOut } from './main.js';
 
+// Target changes start next Monday, all at once, so a week never changes its targets halfway through.
+const effFrom = (s, id, ws) => addDays(ws, 7);
+
 const STEP = { exercise: ['days', 1, 1, 7], reading: ['days', 1, 1, 7], steps: ['goal', 500, 1000, 40000], drinking: ['budget', 1, 0, 70] };
 
 function stepper(id, key, val, label) {
@@ -23,14 +26,16 @@ export function html(app) {
     if (on) {
       if (h.id === 'eating') out += eatingEditor(s, ws, next);
       else {
-        const p = paramsAt(s, h.id, ws), [key] = STEP[h.id];
+        const eff = effFrom(s, h.id, ws), [key] = STEP[h.id];
+        const cur = paramsAt(s, h.id, ws)[key], nx = paramsAt(s, h.id, eff)[key];
         const label = h.id === 'steps' ? 'Daily step goal' : h.id === 'drinking' ? 'Weekly drink budget' : 'Days a week';
-        out += stepper(h.id, key, p[key], label);
+        out += stepper(h.id, key, nx, label);
+        if (nx !== cur) out += pendingHtml(next, `${fmt(cur)} ${h.id === 'steps' ? 'steps a day' : h.id === 'drinking' ? 'drinks' : 'days'}`);
       }
     }
     out += `<div class="hr"></div></div>`;
   }
-  out += `<p class="small faint" style="margin:0">Target changes count from this week. Eating rule and mode changes start next week.</p></section>`;
+  out += `<p class="small faint" style="margin:0">Target changes start next Monday (${esc(shortDate(next))}), all at the same time. This week keeps the targets it started with.</p></section>`;
 
   // Rest mode
   const rest = currentRest(s, T);
@@ -55,23 +60,28 @@ export function html(app) {
   return out;
 }
 
+function pendingHtml(next, thisWeek) {
+  return `<p class="small" style="color:var(--warn);margin:-6px 0 10px">Starts Mon ${esc(shortDate(next))}. This week stays at ${esc(thisWeek)}.</p>`;
+}
+
 function eatingEditor(s, ws, next) {
-  const cur = paramsAt(s, 'eating', ws), nx = paramsAt(s, 'eating', next);
-  const pending = nx.mode !== cur.mode || nx.rule !== cur.rule;
+  const eff = effFrom(s, 'eating', ws);
+  const cur = paramsAt(s, 'eating', ws), nx = paramsAt(s, 'eating', eff);
+  const pending = nx.mode !== cur.mode || (nx.mode === 'cal' ? nx.max !== cur.max : nx.rule !== cur.rule || nx.days !== cur.days);
   let out = `<div class="seg" role="group" aria-label="Eating mode"><button data-emode="rule" aria-pressed="${nx.mode !== 'cal'}">Daily rule</button><button data-emode="cal" aria-pressed="${nx.mode === 'cal'}">Calorie maximum</button></div>`;
   if (nx.mode === 'cal') {
-    out += `<div class="field"><label for="calmax">Daily calorie maximum</label><input type="number" inputmode="numeric" id="calmax" value="${cur.mode === 'cal' ? cur.max : nx.max}"></div>`;
+    out += `<div class="field"><label for="calmax">Daily calorie maximum</label><input type="number" inputmode="numeric" id="calmax" value="${nx.max}"></div>`;
   } else {
     out += `<div class="presets">${EATING_RULES.map(r => `<button data-rule="${esc(r)}" aria-pressed="${nx.rule === r}">${esc(r)}</button>`).join('')}</div>
       <div class="field"><label for="customrule">Or write your own rule</label><input type="text" id="customrule" maxlength="80" value="${EATING_RULES.includes(nx.rule) ? '' : esc(nx.rule)}" placeholder="e.g. Fruit instead of dessert"></div>`;
-    out += stepper('eating', 'days', cur.days, 'Days a week');
+    out += stepper('eating', 'days', nx.days, 'Days a week');
   }
-  if (pending) out += `<p class="small" style="color:var(--warn);margin:0 0 8px">Starts next week (${esc(shortDate(next))}). This week stays: ${cur.mode === 'cal' ? `under ${fmt(cur.max)} calories` : esc(cur.rule)}.</p>`;
+  if (pending) out += pendingHtml(next, cur.mode === 'cal' ? `under ${fmt(cur.max)} calories` : `"${cur.rule}", ${cur.days} days`);
   return out;
 }
 
 export function bind(app, el) {
-  const T = todayStr(), ws = weekStart(T), next = addDays(ws, 7);
+  const T = todayStr(), ws = weekStart(T);
   el.querySelectorAll('[data-track]').forEach(i => i.onchange = () => {
     const on = i.checked, id = i.dataset.track;
     const others = HABITS.filter(h => h.id !== id && isActive(store.settings, h.id, ws)).length;
@@ -81,21 +91,18 @@ export function bind(app, el) {
   el.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const id = b.dataset.step, key = b.dataset.key, d = Number(b.dataset.d);
     const [, inc, min, max] = id === 'eating' ? ['days', 1, 1, 7] : STEP[id];
-    const cur = paramsAt(store.settings, id, ws)[key];
+    const eff = effFrom(store.settings, id, ws);
+    const cur = paramsAt(store.settings, id, eff)[key];
     const v = Math.max(min, Math.min(max, cur + d * inc));
-    if (v !== cur) updateSettings(s => setParams(s, id, ws, { [key]: v }));
+    if (v !== cur) updateSettings(s => setParams(s, id, eff, { [key]: v }));
   });
-  el.querySelectorAll('[data-emode]').forEach(b => b.onclick = () => updateSettings(s => setParams(s, 'eating', next, { mode: b.dataset.emode })));
-  el.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => updateSettings(s => setParams(s, 'eating', next, { rule: b.dataset.rule, mode: 'rule' })));
+  const setEating = p => updateSettings(s => setParams(s, 'eating', effFrom(s, 'eating', ws), p));
+  el.querySelectorAll('[data-emode]').forEach(b => b.onclick = () => setEating({ mode: b.dataset.emode }));
+  el.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => setEating({ rule: b.dataset.rule, mode: 'rule' }));
   const cr = el.querySelector('#customrule');
-  if (cr) cr.onchange = () => { const v = cr.value.trim(); if (v) updateSettings(s => setParams(s, 'eating', next, { rule: v, mode: 'rule' })); };
+  if (cr) cr.onchange = () => { const v = cr.value.trim(); if (v) setEating({ rule: v, mode: 'rule' }); };
   const cm = el.querySelector('#calmax');
-  if (cm) cm.onchange = () => {
-    const v = Math.round(Number(cm.value)); if (!(v > 0)) return;
-    // The number itself can change this week if calorie mode is already on; switching modes waits for next week.
-    const cur = paramsAt(store.settings, 'eating', ws);
-    updateSettings(s => setParams(s, 'eating', cur.mode === 'cal' ? ws : next, { max: v, mode: 'cal' }));
-  };
+  if (cm) cm.onchange = () => { const v = Math.round(Number(cm.value)); if (v > 0) setEating({ max: v, mode: 'cal' }); };
   el.querySelector('#startrest')?.addEventListener('click', () => {
     const end = el.querySelector('#restend').value || null;
     updateSettings(s => { s.rest = (s.rest || []).concat({ start: T, end: end && end >= T ? end : null }); });

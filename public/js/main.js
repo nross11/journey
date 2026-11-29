@@ -1,13 +1,13 @@
 // Journey app shell: boot, sign-in, navigation and shared app state.
 import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGuest } from './store.js';
 import { compute, trackedHabits } from './rules.js';
-import { todayStr, weekStart, diffDays } from './dates.js';
+import { todayStr, diffDays } from './dates.js';
 import { SLOTS } from './combat.js';
 import { esc, icon } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Today from './today.js';
-import * as Week from './week.js';
-import * as History from './history.js';
+import * as BattleView from './battleview.js';
+import * as Journal from './journal.js';
 import * as HeroView from './heroview.js';
 import * as SettingsView from './settingsview.js';
 import * as Onboarding from './onboarding.js';
@@ -15,19 +15,18 @@ import * as Battle from './battle.js';
 import * as Push from './push.js';
 
 const root = document.getElementById('app');
-const VIEWS = { today: Today, week: Week, history: History, hero: HeroView, settings: SettingsView };
-const NAV = [['today', 'Today'], ['week', 'Week'], ['history', 'History'], ['hero', 'Hero'], ['settings', 'Settings']];
+const VIEWS = { today: Today, battle: BattleView, journal: Journal, hero: HeroView, settings: SettingsView };
+const NAV = [['today', 'Today'], ['battle', 'Battle'], ['journal', 'Journal'], ['hero', 'Hero'], ['settings', 'Settings']];
 
 export const app = {
   config: { googleClientId: '', devLogin: false, vapidPublicKey: '' },
   view: 'today',
   day: todayStr(),
-  week: weekStart(todayStr()),
   result: null,
   battle: null,
   today: () => todayStr(),
   recompute() { app.result = compute(store.settings, store.logs, todayStr()); return app.result; },
-  go(view) { app.view = view; if (view === 'today') { /* keep chosen day */ } window.scrollTo(0, 0); app.render(); },
+  go(view) { app.view = view; window.scrollTo(0, 0); app.render(); },
   look: () => Stage.lookFromSeed(store.settings.look?.seed || 1),
   gear() {
     const g = {};
@@ -115,7 +114,7 @@ async function enter(user) {
   load(user);
   root.innerHTML = '<div class="boot">Journey</div>';
   if (!isGuest()) await sync();
-  app.day = todayStr(); app.week = weekStart(app.day);
+  app.day = todayStr();
   render();
   if (!isGuest()) Push.refresh(app);
 }

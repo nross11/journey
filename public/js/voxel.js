@@ -373,7 +373,7 @@ function buildForest(){
     for(let x=-r;x<=r;x++)for(let y=-3;y<=4;y++)for(let z=-r;z<=r;z++){const e=(x/(r+.4))**2+(y/3.8)**2+(z/(r+.4))**2;if(e>1||hash(tx+x,y*7,tz+z)>.93)continue;
       S(tx+x,cy+y,tz+z,[0x2f4a33,0x37553a,0x29402e,0x3e5f3d][Math.floor(hash(x+tx,y,z+tz)*4)]);}
   };
-  tree(-11,-7,7,4);tree(3,-14,9,5);tree(12,-7,6,4);tree(-4,9,6,3);
+  tree(-15,-6,7,4);tree(2,-16,9,5);tree(14,-9,6,4);tree(-9,-14,8,4); // back rim and sides only, never between the camera and the fight
   const lx=-11,lz=6;
   for(let y=0;y<=9;y++)S(lx,y,lz,0x4a3628);S(lx+1,9,lz,0x4a3628);S(lx+2,9,lz,0x4a3628);
   S(lx+2,8,lz,0x2b2420);G(lx+2,7,lz,0xffb050);G(lx+2,6,lz,0xffb050);S(lx+2,5,lz,0x2b2420);halo(lx+2,6.5,lz,7,0xffa040);
@@ -453,7 +453,7 @@ function resize(){if(!host)return;const w=host.clientWidth,h=host.clientHeight;i
 let tgt=null;
 function placeCamera(){
   if(mode==='battle'){
-    tgt.set(1.45,.85,-.45);const y=.95+dragYaw,p=.33;const d=7.2*Math.max(1,1.15/aspect);
+    tgt.set(1.75,1.05,-.5);const y=.95+dragYaw,p=.34;const d=9.8*Math.max(1,1.0/aspect);
     camera.position.set(tgt.x+d*Math.cos(p)*Math.sin(y),tgt.y+d*Math.sin(p),tgt.z+d*Math.cos(p)*Math.cos(y));
   }else{
     const big=mode==='hero';tgt.set(0,big?1.15:1.35,0);const y=heroRoot.rotation.y+.35,p=big?.2:.12;const d=(big?4.6:2.6)*Math.max(1,(big?.8:1.2)/aspect);

@@ -1,4 +1,4 @@
-// History: a 3-month chart per habit, plus stat levels over time (small multiples).
+// Journal: a 3-month chart per habit, plus stat levels over time (small multiples).
 import { store } from './store.js';
 import { HABITS, HABIT, STATS, STAT_NAME, STAT_HABIT, isActive } from './rules.js';
 import { addDays, weekStart, shortDate, todayStr } from './dates.js';
@@ -11,7 +11,7 @@ export function html(app) {
   const cur = weekStart(T);
   const wsList = Array.from({ length: WEEKS }, (_, i) => addDays(cur, (i - WEEKS + 1) * 7));
   const totalLogs = Object.values(store.logs).filter(l => !l.deleted).length;
-  let out = `<div class="topbar"><h1>History</h1></div>
+  let out = `<div class="topbar"><h1>Journal</h1></div>
   <div class="statsrow">
     <div class="stat"><b class="tnum">${r.perfect}</b><span>Perfect weeks in a row</span></div>
     <div class="stat"><b class="tnum">${r.bestPerfect}</b><span>Best perfect run</span></div>
