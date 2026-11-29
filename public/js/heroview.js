@@ -11,7 +11,7 @@ export function html(app) {
   let out = `<div class="topbar"><h1>Your hero</h1></div>
   <div class="stage" id="herostage"></div>
   <div class="chips" style="justify-content:center;margin-top:10px">
-    <span class="chip">Level ${st.charLevel}</span><span class="chip tnum">${p.maxHP} HP</span><span class="chip tnum">${p.atk.toFixed(0)} attack</span><span class="chip tnum">${Math.round(p.dodge * 100)}% dodge</span>
+    <span class="chip">Level ${st.charLevel}</span><span class="chip tnum">${p.maxHP} HP</span><span class="chip tnum">${p.atk.toFixed(0)} attack</span>${p.agi ? `<span class="chip tnum">${Math.round(p.dodge * 100)}% dodge</span>` : ""}
   </div>
   <div class="statlist">`;
   for (const s of STATS) {

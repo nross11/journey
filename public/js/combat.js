@@ -72,13 +72,17 @@ export function playerFrom(stats, game) {
   }
   // Basic attacks grow with your strongest tracked stat, so every habit you track makes you hit harder.
   // Untracked stats sit at level 1: they never block a fight, they just don't add growth.
-  const best = Math.max(1, ...STATS.filter(s => stats[s]?.tracked).map(P));
+  // The fight never tests a stat you don't track. Basic attack: STR if tracked, else INT, else your character level.
+  const tracked = STATS.filter(s => stats[s]?.tracked);
+  const avg = tracked.length ? tracked.reduce((a, s) => a + powerLevel(stats[s]), 0) / tracked.length : 1;
+  const atkPow = stats.STR?.tracked ? P('STR') : stats.INT?.tracked ? P('INT') : Math.pow(1 + TUNE.perLevel, avg - 1);
+  const agi = !!stats.AGI?.tracked;
   const maxHP = Math.round(60 * P('STA') * (1 + g.STA));
   return {
     maxHP, hp: maxHP, maxEn: 5, en: 2,
-    atk: 7 * Math.max(P('STR'), best) * (1 + g.STR),
-    speed: L('AGI'),
-    dodge: Math.min(0.35, 0.04 * P('AGI') * (1 + g.AGI)),
+    atk: 7 * atkPow * (1 + g.STR),
+    agi, speed: agi ? L('AGI') : 0, // without AGI, turns simply alternate
+    dodge: agi ? Math.min(0.35, 0.04 * P('AGI') * (1 + g.AGI)) : 0,
     fire: 10 * P('INT') * (1 + g.INT),
     heal: 12 * P('SPI') * (1 + g.SPI),
     skills, g,
@@ -161,7 +165,7 @@ function newRound(run) {
 }
 
 export const alive = run => run.enemies.filter(e => e.hp > 0);
-export const playerFirst = run => run.player.speed >= Math.max(...alive(run).map(e => e.speed));
+export const playerFirst = run => run.player.agi ? run.player.speed >= Math.max(...alive(run).map(e => e.speed)) : run.round % 2 === 1;
 
 export function availableActions(run) {
   const p = run.player;
