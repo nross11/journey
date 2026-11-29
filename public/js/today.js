@@ -126,7 +126,9 @@ function card(app, h, H, D, T, ws, rest) {
     const goal = isSteps ? p.goal : p.max;
     done = v != null && (isSteps ? v >= goal : v <= goal);
     sub = isSteps ? `Goal ${fmt(goal)} a day` : `Under ${fmt(goal)} cal a day`;
-    ctl = `<form class="numctl" data-num="${h.id}"><input type="number" inputmode="numeric" min="0" step="1" placeholder="${isSteps ? 'Steps' : 'Calories'}" value="${v ?? ''}" aria-label="${isSteps ? 'Steps' : 'Calories'} for this day"><button class="btn ${v == null ? 'primary' : ''}" type="submit" aria-label="Save">${v == null ? 'Save' : icon('check')}</button></form>`;
+    ctl = v == null
+      ? `<button class="hold tap" data-numopen="${h.id}"><span class="lbl">Build ${STAT_NAME[h.stat]}</span></button>`
+      : `<button class="donebtn" data-numopen="${h.id}" aria-label="${esc(h.name)}: ${fmt(v)}. Tap to change">${done ? icon('check') : ''}<span class="tnum">${fmt(v)}</span></button>`;
     week = weekBars(H, days, D, T, goal, isSteps);
     prog = H.logged ? `avg <b>${fmt(H.avg)}</b>` : 'no entries yet';
   } else {
@@ -201,16 +203,7 @@ export function bind(app, el) {
     setLog(D, id, null);
     toast(`Removed ${HABIT[id].short}`, { label: 'Undo', fn: () => setLog(D, id, prev) });
   });
-  el.querySelectorAll('form[data-num]').forEach(f => f.onsubmit = e => {
-    e.preventDefault();
-    const id = f.dataset.num, raw = f.querySelector('input').value.trim(), prev = getLog(D, id);
-    const n = raw === '' ? null : Math.max(0, Math.round(Number(raw)));
-    if (n != null && !Number.isFinite(n)) return;
-    if (n === prev) return;
-    const before = app.result.stats.totalXP;
-    setLog(D, id, n);
-    toast(n == null ? `Cleared ${HABIT[id].short}` : logged(app, id, before, 'Saved'), { label: 'Undo', fn: () => setLog(D, id, prev) });
-  });
+  el.querySelectorAll('[data-numopen]').forEach(b => b.onclick = () => openNum(app, D, b.dataset.numopen));
   el.querySelectorAll('[data-drink]').forEach(b => b.onclick = () => {
     const id = 'drinking', prev = getLog(D, id), cur = prev ?? 0;
     const next = Math.max(0, cur + Number(b.dataset.drink));
@@ -218,4 +211,36 @@ export function bind(app, el) {
     toast(Number(b.dataset.drink) > 0 ? `Drink added · ${next} on this day` : `Drink removed · ${next} on this day`, { label: 'Undo', fn: () => setLog(D, id, prev) });
   });
   Push.bindBanner(app, el);
+}
+
+// Steps / calories entry: a small sheet with one number field.
+function openNum(app, D, id) {
+  const h = HABIT[id], isSteps = id === 'steps', prev = getLog(D, id), T = todayStr();
+  const p = paramsAt(store.settings, id, weekStart(D)) || {}, goal = isSteps ? p.goal : p.max;
+  const box = document.createElement('div'); box.className = 'sheet-wrap';
+  box.innerHTML = `<div class="sheet-bg" data-close></div><section class="sheet numsheet" role="dialog" aria-label="${esc(h.name)}" style="${statVar(h.stat)}">
+    <div class="sheet-head"><span class="statchip">${h.stat}</span><h2>Build ${STAT_NAME[h.stat]}</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <form class="numform">
+      <label class="small muted" for="numin">${esc(isSteps ? 'Steps' : 'Calories')} · ${esc(prettyDay(D, T))}${goal ? ` · ${isSteps ? 'goal' : 'under'} ${fmt(goal)}` : ''}</label>
+      <input id="numin" type="number" inputmode="numeric" min="0" step="1" value="${prev ?? ''}" placeholder="0">
+      <div class="numbtns">${prev != null ? '<button type="button" class="btn" data-clear>Clear</button>' : ''}<button type="submit" class="btn primary big">Save</button></div>
+    </form></section>`;
+  document.body.append(box); document.body.style.overflow = 'hidden';
+  const close = () => { box.remove(); document.body.style.overflow = ''; };
+  box.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  const input = box.querySelector('#numin'); input.focus();
+  const save = n => {
+    close();
+    if (n === prev) return;
+    const before = app.result.stats.totalXP;
+    setLog(D, id, n);
+    toast(n == null ? `Cleared ${h.short}` : logged(app, id, before, 'Saved'), { label: 'Undo', fn: () => setLog(D, id, prev) });
+  };
+  box.querySelector('[data-clear]')?.addEventListener('click', () => save(null));
+  box.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const raw = input.value.trim(), n = raw === '' ? null : Math.max(0, Math.round(Number(raw)));
+    if (n != null && !Number.isFinite(n)) return;
+    save(n);
+  };
 }
