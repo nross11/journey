@@ -1,5 +1,6 @@
 // Journey app shell: boot, sign-in, navigation and shared app state.
 import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGuest, setGame } from './store.js';
+import { watchForUpdates } from './update.js';
 import { compute, trackedHabits, projectedStats } from './rules.js';
 import { todayStr, diffDays } from './dates.js';
 import { SLOTS, tuneBoss } from './combat.js';
@@ -138,6 +139,7 @@ export async function signOut() {
 
 // ---------- boot ----------
 async function boot() {
+  watchForUpdates();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   const qs = new URLSearchParams(location.search);
   if (qs.get('signin_error')) history.replaceState(null, '', '/');
