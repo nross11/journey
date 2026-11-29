@@ -2,7 +2,7 @@
 // Logs are one row per (day, habit). Settings and game state are small documents.
 
 import { newSettings } from './rules.js';
-import { newGame } from './combat.js';
+import { migrateGame } from './combat.js';
 import { todayStr } from './dates.js';
 
 const LAST_USER = 'journey:lastUser';
@@ -34,7 +34,7 @@ export function load(user) {
   try { raw = JSON.parse(localStorage.getItem(keyFor(user.id)) || 'null'); } catch { raw = null; }
   store.settings = raw?.settings || newSettings(todayStr());
   store.logs = raw?.logs || {};
-  store.game = raw?.game || newGame(0);
+  store.game = migrateGame(raw?.game);
   store.dirtyLogs = new Set(raw?.dirtyLogs || []);
   store.dirtySettings = !!raw?.dirtySettings;
   store.dirtyGame = !!raw?.dirtyGame;
@@ -126,7 +126,7 @@ export async function sync() {
       if (!mine || (r.updatedAt > mine.updatedAt && !store.dirtyLogs.has(k))) { store.logs[k] = r; changed = true; }
     }
     if (res.settings && res.settings.updatedAt > (store.settings.updatedAt || 0) && !store.dirtySettings) { store.settings = res.settings.value; changed = true; }
-    if (res.game && res.game.updatedAt > (store.game.updatedAt || 0) && !store.dirtyGame) { store.game = res.game.value; changed = true; }
+    if (res.game && res.game.updatedAt > (store.game.updatedAt || 0) && !store.dirtyGame) { store.game = migrateGame(res.game.value); changed = true; }
     store.lastSync = res.now;
     store.syncState = 'ok';
     persist();

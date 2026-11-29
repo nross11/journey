@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compute, newSettings, setTracked, setParams, levelInfo, remainingToday, streaksAtRisk } from '../public/js/rules.js';
-import { startRun, act, advance, applyRun, newGame, bossAllowance } from '../public/js/combat.js';
+import { compute, newSettings, setTracked, setParams, levelInfo, remainingToday, streaksAtRisk, projectedStats } from '../public/js/rules.js';
+import { startRun, act, advance, applyRun, newGame, migrateGame, tuneBoss, winRate, TUNE } from '../public/js/combat.js';
 import { weekStart, addDays } from '../public/js/dates.js';
 
 const W1 = '2026-11-02'; // a Monday
@@ -111,22 +111,31 @@ test('reminder helpers', () => {
   assert.deepEqual(streaksAtRisk(s2, l2, addDays(W1, 11), r), ['exercise']);
 });
 
-test('a run can be played to the end', () => {
+test('the boss is tuned to be beatable after one on-track week, at full health every run', () => {
   const s = setup({ exercise: { days: 3 }, reading: { days: 3 } });
   const logs = {};
-  for (let d = 0; d < 7; d++) { log(logs, addDays(W1, d), 'exercise'); log(logs, addDays(W1, d), 'reading'); }
-  const r = compute(s, logs, addDays(W1, 6));
-  let game = newGame(0);
+  const start = compute(s, logs, W1);
+  let game = { ...newGame(), tutorialDone: true };
+  const sc = tuneBoss(projectedStats(s, start, W1), game);
+  game.boss.s = sc;
+  for (let d = 0; d < 7; d++) { if (d % 2 === 0) { log(logs, addDays(W1, d), 'exercise'); log(logs, addDays(W1, d), 'reading'); } }
+  const after = compute(s, logs, addDays(W1, 7));
+  const now = winRate(start.stats, game, sc), later = winRate(after.stats, game, sc);
+  assert.ok(now < later, `stronger after a week (${now} -> ${later})`);
+  assert.ok(Math.abs(later - TUNE.winTarget) < 0.15, `about the target win rate after an on-track week (${later})`);
+
+  // A run: no loot unless the boss dies, and nothing about the boss is saved except a kill.
   let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const ctx = { stats: r.stats, game, units: r.units, expected: r.expected, rng };
-  assert.ok(bossAllowance(ctx) >= 1, 'a full on-track week opens the whole boss');
-  const run = startRun(ctx);
+  const run = startRun({ stats: after.stats, game, rng });
   let guard = 0;
-  while (!run.over && guard++ < 500) {
-    if (run.phase === 'between') { advance(run); continue; }
-    act(run, run.player.hp < run.player.maxHP * 0.4 && run.player.skills.find(x => x.id === 'mend') ? 'mend' : 'attack');
-  }
-  assert.ok(run.over);
-  game = applyRun(game, run, r.units);
-  assert.ok(['dead', 'bossKilled', 'bossRetreat', 'noBoss'].includes(run.result));
+  while (!run.over && guard++ < 500) { if (run.phase === 'between') { advance(run); continue; } act(run, 'attack'); }
+  assert.ok(['dead', 'bossKilled'].includes(run.result));
+  const g2 = applyRun(game, run);
+  if (run.result === 'dead') { assert.equal(g2.inventory.length, 0); assert.equal(g2.boss.s, sc); }
+  else { assert.equal(g2.inventory.length, 1); assert.equal(g2.boss.loop, 1); assert.equal(g2.boss.s, null); }
+});
+
+test('old saves drop saved boss damage', () => {
+  const g = migrateGame({ boss: { loop: 1, dmg: 0.6, unitsAtStart: 3, kills: 1 }, inventory: [], equipped: {}, runs: 4, wins: 1, tutorialDone: true });
+  assert.equal(g.v, 2); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
 });

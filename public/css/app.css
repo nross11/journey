@@ -113,6 +113,7 @@ h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;letter-spacing:.01e
 .runcard .boss{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin:6px 0 8px;gap:8px}
 .bossbar{position:relative;height:10px;border-radius:99px;background:#15120f;overflow:hidden;margin-bottom:12px}
 .bossbar .hp{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#9a3b2b,#d0613f)}
+.bossbar .odds{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#6d8f4f,#a8d27a);border-radius:inherit}
 .bossbar .open{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(255,220,160,.55) 0 4px,rgba(255,220,160,.25) 4px 8px)}
 
 /* ---------- toasts ---------- */

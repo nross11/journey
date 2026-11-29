@@ -29,8 +29,23 @@ export const BOSS = { id: 'gristle', name: 'Gristle the Boar King' };
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
 export const bossName = loop => BOSS.name + (ROMAN[loop] ?? ` ${loop + 1}`);
 
-export function newGame(units = 0) {
-  return { v: 1, boss: { loop: 0, dmg: 0, unitsAtStart: units, kills: 0 }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 };
+// The boss resets to full health every run. Its strength (scale `s`) is fixed when it is set:
+// tuned so that you'd win about TUNE.winTarget of runs after one fully on-track week.
+export const TUNE = {
+  perLevel: 0.10, // every stat level is worth +10% of that stat's power, at any level
+  winTarget: 0.65, // win chance after one on-track week, against a freshly set boss
+  bossHP: 240, bossAtk: 5, atkExp: 0.6, // boss HP grows with s, attack with s^atkExp (knob for builds that can't grow HP)
+  trashHP: 15, trashAtk: 3,
+  simRuns: 160,
+};
+export function newGame() {
+  return { v: 2, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 };
+}
+// Older saves kept boss damage between runs; that is gone now.
+export function migrateGame(g) {
+  if (!g) return newGame();
+  if (!g.v || g.v < 2) g = { ...g, v: 2, boss: { loop: g.boss?.loop || 0, kills: g.boss?.kills || 0, s: null, setDay: null } };
+  return g;
 }
 
 export function gearBonus(game, stats) {
@@ -43,8 +58,11 @@ export function gearBonus(game, stats) {
 }
 export const canEquip = (it, stats) => (stats[it.stat]?.level || 1) >= it.req;
 
+// Power level of a stat: tracked stats count partial progress toward the next level.
+export const powerLevel = x => !x ? 1 : !x.tracked ? 1 : x.level + (x.need ? x.frac : 0);
 export function playerFrom(stats, game) {
   const L = s => stats[s]?.level || 1;
+  const P = s => Math.pow(1 + TUNE.perLevel, powerLevel(stats[s]) - 1);
   const g = gearBonus(game, stats);
   const skills = [];
   for (const s of STATS) {
@@ -52,26 +70,29 @@ export function playerFrom(stats, game) {
     const rank = skillRank(L(s));
     if (rank) skills.push({ ...SKILLS[s], stat: s, rank });
   }
-  const maxHP = Math.round((60 + 8 * (L('STA') - 1)) * (1 + g.STA));
+  // Basic attacks grow with your strongest tracked stat, so every habit you track makes you hit harder.
+  // Untracked stats sit at level 1: they never block a fight, they just don't add growth.
+  const best = Math.max(1, ...STATS.filter(s => stats[s]?.tracked).map(P));
+  const maxHP = Math.round(60 * P('STA') * (1 + g.STA));
   return {
     maxHP, hp: maxHP, maxEn: 5, en: 2,
-    atk: (7 + 1.6 * (L('STR') - 1)) * (1 + g.STR),
+    atk: 7 * Math.max(P('STR'), best) * (1 + g.STR),
     speed: L('AGI'),
-    dodge: Math.min(0.3, (0.03 + 0.008 * (L('AGI') - 1)) * (1 + g.AGI)),
-    fire: (10 + 2.6 * (L('INT') - 1)) * (1 + g.INT),
-    heal: (12 + 3 * (L('SPI') - 1)) * (1 + g.SPI),
+    dodge: Math.min(0.35, 0.04 * P('AGI') * (1 + g.AGI)),
+    fire: 10 * P('INT') * (1 + g.INT),
+    heal: 12 * P('SPI') * (1 + g.SPI),
     skills, g,
   };
 }
 
 // ---- enemies ----
-function boarling(L, i, rng) {
-  const hp = Math.round((14 + 5 * (L - 1)) * (0.9 + rng() * 0.2));
-  return { kind: 'boarling', name: 'Bristleback', hp, maxHP: hp, atk: 3 + 1.1 * (L - 1), speed: 2 + Math.floor(L / 4), last: null, slot: i };
+function boarling(sc, i, rng) {
+  const hp = Math.round(TUNE.trashHP * sc * (0.9 + rng() * 0.2));
+  return { kind: 'boarling', name: 'Bristleback', hp, maxHP: hp, atk: TUNE.trashAtk * Math.pow(sc, TUNE.atkExp), speed: 2, last: null, slot: i };
 }
-export function makeBoss(L, loop) {
-  const maxHP = Math.round((240 + 55 * (L - 1)) * Math.pow(1.35, loop));
-  return { kind: 'gristle', boss: true, name: bossName(loop), loop, hp: maxHP, maxHP, atk: (5 + 1.5 * (L - 1)) * Math.pow(1.25, loop), speed: 3 + Math.floor(L / 3), last: null, buff: 0, slot: 0 };
+export function makeBoss(sc, loop) {
+  const maxHP = Math.round(TUNE.bossHP * sc);
+  return { kind: 'gristle', boss: true, name: bossName(loop), loop, hp: maxHP, maxHP, atk: TUNE.bossAtk * Math.pow(sc, TUNE.atkExp), speed: 3, last: null, buff: 0, slot: 0 };
 }
 function tutorialBoar() {
   return { kind: 'boarling', name: 'Piglet', hp: 16, maxHP: 16, atk: 2.5, speed: 1, last: null, slot: 0, tutorial: true };
@@ -107,27 +128,21 @@ export function intentOf(e, player) {
 }
 
 // ---- runs ----
-// ctx: { stats, game, units, expected, rng, tutorial }
+// ctx: { stats, game, rng, tutorial }. The boss must be set (game.boss.s) for a real run.
 export function startRun(ctx) {
   const rng = ctx.rng || Math.random;
-  const L = ctx.stats.charLevel;
+  const sc = ctx.game.boss.s || 1;
   const player = playerFrom(ctx.stats, ctx.game);
   const nPacks = ctx.tutorial ? 1 : 1 + Math.floor(rng() * 3); // 1-3
   const packs = [];
   for (let p = 0; p < nPacks; p++) {
     if (ctx.tutorial) { packs.push([tutorialBoar()]); continue; }
-    const n = L < 3 || rng() < 0.45 ? 1 : 2; // new heroes (no skills yet) face single boars
-    packs.push(Array.from({ length: n }, (_, i) => boarling(L, i, rng)));
+    const n = player.skills.length === 0 || rng() < 0.45 ? 1 : 2; // heroes with no skills yet face single boars
+    packs.push(Array.from({ length: n }, (_, i) => boarling(sc, i, rng)));
   }
-  const run = { L, player, packs, packIndex: 0, phase: 'pack', enemies: null, round: 0, log: [], secondWindUsed: false, mendLeft: 2, loot: [], over: false, result: null, tutorial: !!ctx.tutorial, ctx };
+  const run = { sc, player, packs, packIndex: 0, phase: 'pack', enemies: null, round: 0, log: [], secondWindUsed: false, mendLeft: 2, loot: [], over: false, result: null, tutorial: !!ctx.tutorial, ctx };
   enterFight(run, packs[0]);
   return run;
-}
-
-export function bossAllowance(ctx) {
-  const b = ctx.game.boss;
-  const earned = Math.max(0, ctx.units - b.unitsAtStart) / ctx.expected;
-  return Math.min(1, earned);
 }
 
 function enterFight(run, enemies) {
@@ -178,7 +193,6 @@ export function act(run, actionId, targetIndex = 0) {
     const rm = sk ? rankMult(sk.rank) : 1;
     if (sk) p.en -= sk.cost;
     const hit = (n, kind) => {
-      if (run.capHP != null && target.boss) n = Math.min(n, Math.max(0, target.hp - run.capHP));
       target.hp = Math.max(0, target.hp - n);
       ev.push({ t: 'hit', who: 'player', kind, target: target.slot, dmg: n, killed: target.hp <= 0 });
     };
@@ -216,11 +230,8 @@ export function act(run, actionId, targetIndex = 0) {
     run.over = true; run.result = 'dead'; ev.push({ t: 'dead' });
   } else if (boss && boss.hp <= 0) {
     ev.push({ t: 'bossDown' }); finishBoss(run, true, ev);
-  } else if (boss && run.capHP != null && boss.hp <= run.capHP) {
-    ev.push({ t: 'bossRetreat' }); finishBoss(run, false, ev);
   } else if (!alive(run).length) {
     ev.push({ t: 'packClear', pack: run.packIndex });
-    if (!run.tutorial && rng() < 0.3) { const it = rollLoot(run, false); run.loot.push(it); ev.push({ t: 'loot', item: it }); }
     run.phase = 'between';
     if (run.tutorial) { run.over = true; run.result = 'tutorial'; }
   } else {
@@ -234,66 +245,84 @@ export function advance(run) {
   if (run.phase !== 'between' || run.over) return null;
   run.packIndex++;
   if (run.packIndex < run.packs.length) { run.phase = 'pack'; enterFight(run, run.packs[run.packIndex]); return 'pack'; }
-  const ctx = run.ctx, b = ctx.game.boss;
-  const allowed = bossAllowance(ctx);
-  if (allowed <= b.dmg + 0.001) { run.over = true; run.result = 'noBoss'; return 'noBoss'; }
-  const boss = makeBoss(run.L, b.loop);
-  boss.hp = Math.round(boss.maxHP * (1 - b.dmg));
-  run.capHP = allowed >= 1 ? null : Math.round(boss.maxHP * (1 - allowed));
-  run.bossStartFrac = b.dmg;
   run.phase = 'boss';
-  enterFight(run, [boss]);
+  enterFight(run, [makeBoss(run.sc, run.ctx.game.boss.loop)]);
   return 'boss';
 }
 
 function finishBoss(run, killed, ev) {
-  const b = run.ctx.game.boss, boss = run.enemies.find(e => e.boss);
   run.over = true;
-  run.bossDealt = (boss.maxHP - boss.hp) / boss.maxHP - run.bossStartFrac;
-  if (killed) {
-    run.result = 'bossKilled';
-    const it = rollLoot(run, true); run.loot.push(it); ev.push({ t: 'loot', item: it });
-  } else {
-    run.result = 'bossRetreat';
-    if ((run.ctx.rng || Math.random)() < 0.4) { const it = rollLoot(run, false); run.loot.push(it); ev.push({ t: 'loot', item: it }); }
-  }
-  run.bossFrac = killed ? 1 : (boss.maxHP - boss.hp) / boss.maxHP;
-  void b;
+  run.result = 'bossKilled';
+  const it = rollLoot(run); run.loot.push(it); ev.push({ t: 'loot', item: it }); // gear only ever drops from a boss kill
 }
 
 // Apply a finished run to the saved game state. Returns the new game object.
-export function applyRun(game, run, units) {
+export function applyRun(game, run) {
   const g = JSON.parse(JSON.stringify(game));
   if (run.tutorial) { g.tutorialDone = true; return g; }
   g.runs++;
-  if (run.result === 'dead') run.loot = []; // a lost run keeps no loot
   for (const it of run.loot) g.inventory.push(it);
   for (const it of run.loot) if (!g.equipped[it.slot]) g.equipped[it.slot] = it.id;
   if (run.result === 'bossKilled') {
-    g.wins++; g.boss = { loop: g.boss.loop + 1, dmg: 0, unitsAtStart: units, kills: (g.boss.kills || 0) + 1 };
-  } else if (run.result === 'bossRetreat') {
-    g.boss.dmg = Math.min(1, run.bossFrac);
-  } else if (run.result === 'dead' && run.phase === 'boss') {
-    // Damage dealt to the boss carries over even if you fall.
-    const boss = run.enemies.find(e => e.boss);
-    if (boss) g.boss.dmg = Math.max(g.boss.dmg, Math.min(0.999, (boss.maxHP - boss.hp) / boss.maxHP));
+    g.wins++;
+    g.boss = { loop: g.boss.loop + 1, kills: (g.boss.kills || 0) + 1, s: null, setDay: null }; // the next one is set from your stats then
   }
   return g;
 }
 
+// ---- boss tuning by simulation ----
+// A simple sensible player: guard or dodge big hits, heal when low, spend energy on the best damage skill.
+function policy(run) {
+  const p = run.player, foes = alive(run);
+  const big = foes.some(e => intentOf(e, p).big);
+  const has = id => availableActions(run).find(a => a.id === id && a.ok);
+  if (p.hp < p.maxHP * 0.35) { if (has('mend')) return 'mend'; if (has('second')) return 'second'; }
+  if (big) return has('quick') ? 'quick' : 'guard';
+  const dmgSkill = [['firebolt', p.fire], ['heavy', p.atk * 2.2]].filter(([id]) => has(id)).sort((a, b) => b[1] - a[1])[0];
+  if (dmgSkill && dmgSkill[1] > p.atk * 1.4) return dmgSkill[0];
+  return 'attack';
+}
+function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+
+// Share of full runs (packs + boss) a sensible player wins with these stats against boss scale sc.
+export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345) {
+  const rng = seeded(seed);
+  const g = { ...game, boss: { ...game.boss, s: sc } };
+  let wins = 0;
+  for (let i = 0; i < runs; i++) {
+    const run = startRun({ stats, game: g, rng });
+    let n = 0;
+    while (!run.over && n++ < 400) {
+      if (run.phase === 'between') { advance(run); continue; }
+      const t = alive(run).sort((a, b) => a.hp - b.hp)[0];
+      act(run, policy(run), run.enemies.indexOf(t));
+    }
+    if (run.result === 'bossKilled') wins++;
+  }
+  return wins / runs;
+}
+
+// Find the boss scale where these (projected) stats win about TUNE.winTarget of runs.
+export function tuneBoss(projected, game) {
+  let lo = Math.log(0.05), hi = Math.log(400);
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    if (winRate(projected, game, Math.exp(mid)) > TUNE.winTarget) lo = mid; else hi = mid;
+  }
+  return Math.exp((lo + hi) / 2);
+}
+
 // ---- loot ----
-const TRASH_PREFIX = ['Worn', 'Patched', 'Sturdy', "Hunter's", 'Bristled', 'Mossy'];
-export function rollLoot(run, fromBoss) {
+export function rollLoot(run) {
   const rng = run.ctx.rng || Math.random;
   const slot = SLOTS[Math.floor(rng() * SLOTS.length)];
   const list = MODELS[slot];
   const [model, noun, stat] = list[Math.floor(rng() * list.length)];
   const loop = run.ctx.game.boss.loop;
-  let pct = fromBoss ? 3 + Math.floor(rng() * 2) + Math.min(1, loop * 0.5) : 1 + Math.floor(rng() * 3);
-  pct = Math.min(5, pct);
-  const prefix = fromBoss ? "Boar King's" : TRASH_PREFIX[Math.floor(rng() * TRASH_PREFIX.length)];
+  const pct = Math.min(5, 3 + Math.floor(rng() * 2) + Math.min(1, loop * 0.5)); // +3-5%, capped at 5
+  const prefix = "Boar King's";
   const req = Math.max(1, Math.round(pct * 2) - 1);
-  return { id: 'i' + Date.now().toString(36) + Math.floor(rng() * 1e6).toString(36), slot, model, stat, pct, req, name: `${prefix} ${noun}`, from: fromBoss ? 'boss' : 'pack' };
+  return { id: 'i' + Date.now().toString(36) + Math.floor(rng() * 1e6).toString(36), slot, model, stat, pct, req, name: `${prefix} ${noun}`, from: 'boss' };
 }
 
 export const statHabit = s => STAT_HABIT[s];

@@ -1,8 +1,8 @@
 // Journey app shell: boot, sign-in, navigation and shared app state.
-import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGuest } from './store.js';
-import { compute, trackedHabits } from './rules.js';
+import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGuest, setGame } from './store.js';
+import { compute, trackedHabits, projectedStats } from './rules.js';
 import { todayStr, diffDays } from './dates.js';
-import { SLOTS } from './combat.js';
+import { SLOTS, tuneBoss } from './combat.js';
 import { esc, icon } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Today from './today.js';
@@ -52,6 +52,9 @@ function draw() {
   const t = todayStr();
   if (diffDays(app.day, t) > 0) app.day = t;
   app.recompute();
+  // A new boss is set once, from your stats plus one on-track week, and then stays fixed until you beat it.
+  const g = store.game;
+  if (g.tutorialDone && !g.boss.s) setGame({ ...g, boss: { ...g.boss, s: tuneBoss(projectedStats(store.settings, app.result, t), g), setDay: t } });
   const V = VIEWS[app.view] || Today;
   root.innerHTML = `<main class="screen" id="screen">${V.html(app)}</main>${navHtml()}`;
   V.bind?.(app, root.querySelector('#screen'));

@@ -36,7 +36,7 @@ export function html(app) {
   out += `</div>`;
   const bag = g.inventory.filter(i => !Object.values(g.equipped).includes(i.id));
   out += `<div class="section-title">Bag (${bag.length})</div>`;
-  if (!bag.length) out += `<p class="muted small">Gear drops from runs. Bosses always drop something.</p>`;
+  if (!bag.length) out += `<p class="muted small">Gear drops only when you beat a boss: one piece each time.</p>`;
   else out += `<div class="gear">${bag.slice().reverse().map(it => {
     const ok = canEquip(it, st);
     return `<div class="slotrow"><span class="sl">${SLOT_NAME[it.slot]}</span><div class="it">${esc(it.name)}<small>+${it.pct}% ${it.stat} · needs ${it.stat} ${it.req}</small></div>
@@ -44,7 +44,7 @@ export function html(app) {
   }).join('')}</div>`;
 
   out += `<div class="section-title">Boss</div><div class="group"><h2>${esc(bossName(g.boss.loop))}</h2>
-    <p class="muted small" style="margin:0">${Math.round(g.boss.dmg * 100)}% beaten. Defeated ${g.boss.kills || 0} time${g.boss.kills === 1 ? '' : 's'}. ${g.runs} run${g.runs === 1 ? '' : 's'} played.</p></div>`;
+    <p class="muted small" style="margin:0">Defeated ${g.boss.kills || 0} time${g.boss.kills === 1 ? '' : 's'}. ${g.runs} run${g.runs === 1 ? '' : 's'} played.</p></div>`;
   return out;
 }
 

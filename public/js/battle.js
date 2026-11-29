@@ -8,7 +8,7 @@ let B = null; // { app, run, target, busy, applied, raf }
 
 export function open(app, opts = {}) {
   const r = app.result;
-  const ctx = { stats: r.stats, game: store.game, units: r.units, expected: r.expected, tutorial: !!opts.tutorial };
+  const ctx = { stats: r.stats, game: store.game, tutorial: !!opts.tutorial };
   const run = startRun(ctx);
   B = { app, run, target: 0, busy: false, applied: false, msg: '' };
   app.battle = B;
@@ -41,7 +41,7 @@ function close() {
 function apply() {
   if (B.applied) return;
   B.applied = true;
-  setGame(applyRun(store.game, B.run, B.app.result.units));
+  setGame(applyRun(store.game, B.run));
 }
 
 function showEnemies() {
@@ -61,11 +61,10 @@ function tagsHtml() {
     const e = run.enemies[i];
     if (e.hp <= 0) return '';
     const it = intentOf(e, run.player);
-    const cap = e.boss && run.capHP != null ? `<span class="cap" style="left:${(run.capHP / e.maxHP * 100).toFixed(1)}%" title="His guard closes here today"></span>` : '';
     const intent = it.prep || it.buff ? `${esc(it.label)}${it.note ? ` (${esc(it.note)})` : ''}` : `${esc(it.label)} ~${it.dmg}`;
     const sel = alive(run).length > 1 && B.target === i;
     return `<div class="etag ${sel ? 'sel' : ''}" data-e="${i}" role="button" tabindex="0" aria-label="Target ${esc(e.name)}"><b>${esc(e.name)}</b>
-      <div class="hpb"><i style="width:${(e.hp / e.maxHP * 100).toFixed(1)}%"></i>${cap}</div>
+      <div class="hpb"><i style="width:${(e.hp / e.maxHP * 100).toFixed(1)}%"></i></div>
       <span class="tnum">${e.hp} / ${e.maxHP}</span> · <span class="intent ${it.big ? 'big' : ''}">${intent}</span></div>`;
   }).join('');
 }
@@ -141,7 +140,6 @@ async function onAct(id) {
       case 'dodge': Stage.enemyAttack(e.who); await Stage.heroDodge(); floater('Dodged', 'note', 'hero'); break;
       case 'dead': await Stage.heroFall(); break;
       case 'bossDown': await wait(500); break;
-      case 'bossRetreat': await Stage.bossRetreat(); break;
       case 'packClear': msgs.push(run.tutorial ? 'You won your first fight!' : 'Pack cleared.'); break;
       case 'loot': msgs.push(`Found ${e.item.name}.`); break;
     }
@@ -159,7 +157,7 @@ function onAdvance() {
   const r = advance(B.run);
   if (r === 'pack' || r === 'boss') {
     showEnemies();
-    B.msg = r === 'boss' ? (B.run.capHP != null ? 'Your habits opened part of his guard. Hit him as far as it goes.' : 'His guard is fully open. Finish him!') : '';
+    B.msg = r === 'boss' ? 'He is at full strength. Watch his moves and pick your moment.' : '';
   }
   if (B.run.over) apply();
   draw();
@@ -176,10 +174,8 @@ function resultHtml() {
   const again = '<div class="rowbtns" style="justify-content:center"><button class="btn primary big" id="again">Start another run</button><button class="btn big" id="done">Done</button></div>';
   switch (run.result) {
     case 'tutorial': return `<div class="result"><h2>First win!</h2><p>That's the loop: log real habits, grow stats, come back and fight. Gristle the Boar King is waiting.</p><button class="btn primary big wide" id="done">Done</button></div>`;
-    case 'dead': return `<div class="result"><h2>You fell</h2><p>No harm done. Runs restart, and any damage you did to ${esc(name)} is kept.</p>${again}</div>`;
+    case 'dead': return `<div class="result"><h2>You fell</h2><p>No harm done. ${run.phase === 'boss' ? `${esc(name)} is back to full health next run. ` : ''}Every habit you log makes you stronger for the next try.</p>${again}</div>`;
     case 'bossKilled': return `<div class="result"><h2>${esc(name)} is beaten!</h2><p>He'll be back stronger as ${esc(bossName(run.ctx.game.boss.loop + 1))}.</p>${loot}${again}</div>`;
-    case 'bossRetreat': return `<div class="result"><h2>${esc(name)} retreats</h2><p>You pushed him to ${Math.round(run.bossFrac * 100)}%. His guard is closed for now. Log more habits to open it further.</p>${loot}${again}</div>`;
-    case 'noBoss': return `<div class="result"><h2>Packs cleared</h2><p>${esc(name)}'s guard is closed. Log habits to open it, then come back.</p>${loot}${again}</div>`;
   }
   return again;
 }

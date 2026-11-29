@@ -315,3 +315,18 @@ export function streaksAtRisk(settings, logs, today, result) {
   }
   return out;
 }
+
+// XP one fully on-track week would earn for a habit (used to tune the boss a week ahead).
+export function onTrackWeekXP(settings, id, ws, streak = 0) {
+  const kind = kindAt(settings, id, ws), p = paramsAt(settings, id, ws);
+  const days = kind === 'days' ? p.days : kind === 'steps' ? 7 : kind === 'cal' ? T.avgMinLoggedDays + 1 : 0;
+  return (T.dailyXP * days + weeklyBonus(kind, p)) * streakMult(streak);
+}
+
+// Stats as they'd be after one more fully on-track week from today.
+export function projectedStats(settings, result, today) {
+  const ws = weekStart(today);
+  const xp = { ...result.xp };
+  for (const h of HABITS) if (isActive(settings, h.id, ws)) xp[h.stat] = Math.min(maxXP, xp[h.stat] + onTrackWeekXP(settings, h.id, ws, result.streak[h.id] || 0));
+  return statSummary(xp, settings, today);
+}
