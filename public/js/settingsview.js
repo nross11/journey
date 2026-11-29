@@ -1,4 +1,5 @@
 // Settings: habits and targets, rest mode, reminders, account.
+import { cardStyle } from './today.js';
 import { store, updateSettings, isGuest, exportData } from './store.js';
 import { HABITS, DEFAULTS, EATING_RULES, isActive, paramsAt, setParams, setTracked, currentRest, T as TUNE } from './rules.js';
 import { addDays, weekStart, todayStr, shortDate, yearOf } from './dates.js';
@@ -52,6 +53,10 @@ export function html(app) {
 
   out += Push.settingsHtml(app);
 
+  const cs = cardStyle();
+  out += `<section class="group"><h2>Quest cards (trial)</h2>
+    <div class="seg" role="group" aria-label="Quest card style"><button data-cards="1" aria-pressed="${cs === 1}">1 · Icon buttons</button><button data-cards="2" aria-pressed="${cs === 2}">2 · Hold the card</button></div></section>`;
+
   out += `<section class="group"><h2>Account</h2>
     <p style="margin:0 0 10px">${isGuest() ? 'Using Journey without an account. Data stays on this device.' : `Signed in as ${esc(store.user.email || store.user.name || '')}.`}</p>
     ${isGuest() ? '' : `<p class="small muted" style="margin:0 0 10px">Sync: ${esc({ ok: 'up to date', offline: 'offline, will retry', error: 'last sync failed, will retry', idle: 'waiting', signedOut: 'signed out' }[store.syncState] || store.syncState)}</p>`}
@@ -81,6 +86,7 @@ function eatingEditor(s, ws, next) {
 }
 
 export function bind(app, el) {
+  el.querySelectorAll('[data-cards]').forEach(b => b.onclick = () => { try { localStorage.setItem('journey:cards', b.dataset.cards); } catch { /* storage blocked */ } app.render(); });
   const T = todayStr(), ws = weekStart(T);
   el.querySelectorAll('[data-track]').forEach(i => i.onchange = () => {
     const on = i.checked, id = i.dataset.track;

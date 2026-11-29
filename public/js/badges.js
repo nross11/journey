@@ -9,7 +9,7 @@ export const METALS = ['iron', 'bronze', 'silver', 'gold'];
 // Streak weeks -> tier. Each week adds +10% (cap +50%): iron = none, bronze = +10-20%, silver = +30-40%, gold = +50%.
 export const tierOf = streak => (streak >= 5 ? 3 : streak >= 3 ? 2 : streak >= 1 ? 1 : 0);
 
-const ICON = {
+export const ICON = {
   exercise: '<path d="M12 2.5v12.5M8 15h8M12 15v4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M12 2.5l1.6 2.2v10.3h-3.2V4.7z" fill="currentColor"/><circle cx="12" cy="20.8" r="1.6" fill="currentColor"/>',
   steps: '<path d="M8 3h6v8.5l5.2 3.1c.6.4.8.9.8 1.5V19H8z" fill="currentColor"/><path d="M7 20.5h13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   reading: '<path d="M3.5 5.5c3-.8 6-.4 8.5 1.3 2.5-1.7 5.5-2.1 8.5-1.3v13c-3-.8-6-.4-8.5 1.3-2.5-1.7-5.5-2.1-8.5-1.3z" fill="currentColor"/><path d="M12 6.8v13" stroke="#000" stroke-opacity=".35" stroke-width="1.4"/>',

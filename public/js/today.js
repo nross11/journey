@@ -6,7 +6,11 @@ import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr,
 import { esc, fmt, icon, toast, bindHold, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Push from './push.js';
-import { badgeRow } from './badges.js';
+import { badgeRow, ICON } from './badges.js';
+
+// Trial: two card styles to compare (1 = icon buttons, 2 = hold the whole card). Stored per device only.
+export const cardStyle = () => { try { return localStorage.getItem('journey:cards') === '2' ? 2 : 1; } catch { return 1; } };
+const sigil = id => `<svg class="sg-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
 
 export function html(app) {
   const r = app.result, s = store.settings, D = app.day, T = todayStr();
@@ -100,7 +104,7 @@ function xpLine(app, stat) {
   const cur = app.result.stats[stat];
   const prev = app.xpPrev[stat] || cur;
   const from = prev.level === cur.level ? prev.frac : prev.level < cur.level ? prev.frac : cur.frac;
-  const label = cur.need ? `<b class="tnum">${fmt(cur.into)}</b> / ${fmt(cur.need)} XP to ${stat} ${cur.level + 1}` : `${stat} is maxed`;
+  const label = cur.need ? `<b class="tnum">${fmt(cur.into)}</b> / ${fmt(cur.need)} XP` : 'Max level';
   return `<div class="h-xp"><div class="xpthin" data-stat="${stat}" data-from="${from.toFixed(4)}" data-to="${cur.frac.toFixed(4)}" data-up="${prev.level < cur.level ? cur.level : ''}"><i style="width:${(from * 100).toFixed(1)}%"></i></div><span>${label}</span></div>`;
 }
 
@@ -113,42 +117,71 @@ function card(app, h, H, D, T, ws, rest) {
   const restNote = rest ? ' · rest day, no XP' : '';
   let sub = '', ctl = '', week = '', prog = '', done = false;
 
+  const v2 = cardStyle() === 2;
+  let tapOpen = false, holdCard = false, undo = false;
   if (k === 'days') {
-    if (h.id === 'eating') sub = `Rule: ${esc(p.rule)}`;
+    if (h.id === 'eating') sub = esc(p.rule);
     done = v > 0;
-    ctl = done
-      ? `<button class="donebtn" data-undo="${h.id}" aria-label="Logged. Tap to undo">${icon('check')}<span>Done</span></button>`
-      : `<button class="hold" data-hold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"><span class="fill"></span><span class="lbl"><span class="ring"></span>Build ${STAT_NAME[h.stat]}</span></button>`;
+    if (v2) { holdCard = !done; undo = done; }
+    ctl = v2
+      ? `<span class="sigil ${done ? 'on' : ''}" ${done ? `data-undo="${h.id}" role="button" tabindex="0" aria-label="Logged. Tap to undo"` : 'aria-hidden="true"'}>${sigil(h.id)}</span>`
+      : done
+        ? `<button class="sigil on" data-undo="${h.id}" aria-label="${esc(h.name)} logged. Tap to undo">${sigil(h.id)}</button>`
+        : `<button class="sigil hold" data-hold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"><span class="fill"></span>${sigil(h.id)}</button>`;
     week = weekDots(H, days, D, T, s, false);
-    prog = H.count >= p.days ? `<b>${H.count}/${p.days}</b> ${icon('check')}` : `<b>${H.count}/${p.days}</b> this week`;
+    prog = H.count >= p.days ? `<b>${H.count}/${p.days}</b> ${icon('check')}` : `<b>${H.count}/${p.days}</b>`;
   } else if (k === 'steps' || k === 'cal') {
     const isSteps = k === 'steps';
     const goal = isSteps ? p.goal : p.max;
     done = v != null && (isSteps ? v >= goal : v <= goal);
-    sub = isSteps ? `Goal ${fmt(goal)} a day` : `Under ${fmt(goal)} cal a day`;
-    ctl = v == null
-      ? `<button class="hold tap" data-numopen="${h.id}"><span class="lbl">Build ${STAT_NAME[h.stat]}</span></button>`
-      : `<button class="donebtn" data-numopen="${h.id}" aria-label="${esc(h.name)}: ${fmt(v)}. Tap to change">${done ? icon('check') : ''}<span class="tnum">${fmt(v)}</span></button>`;
+    sub = v != null ? `<b class="tnum">${fmt(v)}</b> · ${isSteps ? 'goal' : 'under'} ${fmt(goal)}` : `${isSteps ? 'Goal' : 'Under'} ${fmt(goal)} a day`;
+    tapOpen = v2;
+    ctl = v2
+      ? `<span class="sigil ${done ? 'on' : v != null ? 'part' : ''}" aria-hidden="true">${sigil(h.id)}</span>`
+      : `<button class="sigil ${done ? 'on' : v != null ? 'part' : ''}" data-numopen="${h.id}" aria-label="${esc(h.name)}${v != null ? `: ${fmt(v)}` : ''}. Tap to enter">${sigil(h.id)}</button>`;
     week = weekBars(H, days, D, T, goal, isSteps);
-    prog = H.logged ? `avg <b>${fmt(H.avg)}</b>` : 'no entries yet';
+    prog = H.logged ? `avg <b>${fmt(H.avg)}</b>` : '';
   } else {
     const count = v ?? 0;
     const over = H.total > p.budget;
     sub = `Budget ${p.budget} a week`;
-    ctl = `<div class="drinkctl"><button class="btn" data-drink="-1" ${count <= 0 ? 'disabled' : ''} aria-label="Remove a drink">−</button><span class="count tnum" aria-label="Drinks on this day">${count}</span><button class="btn plus" data-drink="1" aria-label="Add a drink">+</button></div>`;
+    ctl = `<div class="drinkctl"><button class="sqbtn" data-drink="-1" ${count <= 0 ? 'disabled' : ''} aria-label="Remove a drink">−</button><span class="count tnum" aria-label="Drinks on this day">${count}</span><button class="sigil" data-drink="1" aria-label="Add a drink">${sigil(h.id)}<i class="plus">+</i></button></div>`;
     week = weekDots(H, days, D, T, s, true);
-    prog = `<b class="${over ? 'bad' : ''}">${H.total}/${p.budget}</b> ${over ? 'over' : 'this week'}`;
+    prog = `<b class="${over ? 'bad' : ''}">${H.total}/${p.budget}</b>${over ? ' over' : ''}`;
   }
 
-  return `<article class="habit ${done ? 'done' : ''}" style="${statVar(h.stat)}">
+  const attrs = holdCard ? `data-cardhold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"` : tapOpen ? `data-numopen="${h.id}" role="button" tabindex="0" aria-label="${esc(h.name)}. Tap to enter"` : '';
+  return `<article class="habit sf ${v2 ? 'v2' : 'v1'} ${done ? 'done' : ''} ${holdCard ? 'holdable' : ''}" style="${statVar(h.stat)}" ${attrs}>
+    ${holdCard ? '<span class="cardfill" aria-hidden="true"></span>' : ''}
     <div class="h-top">
-      <div class="h-name"><h3>${esc(h.name)}</h3><span class="statchip" title="${STAT_NAME[h.stat]} level ${lv.level}">${h.stat} ${lv.level}</span>${sub ? `<small>${sub}</small>` : ''}</div>
+      <div class="h-name"><h3>${STAT_NAME[h.stat]} <span class="lv tnum">${lv.level}</span></h3></div>
       <div class="h-ctl">${ctl}</div>
     </div>
+    ${xpLine(app, h.stat)}
+    <div class="h-act"><span class="h-what">${esc(h.name)}</span>${sub ? `<span class="h-sub">${sub}</span>` : ''}</div>
     <div class="h-week">${week}<span class="h-prog">${prog}${restNote ? `<span class="faint">${restNote}</span>` : ''}</span></div>
     ${pendingNote(h, ws, T)}
-    ${xpLine(app, h.stat)}
   </article>`;
+}
+
+// Whole-card press and hold (style 2). Scrolling cancels it: the browser takes over the touch and fires pointercancel.
+function bindCardHold(card, onDone, ms = 600) {
+  let start = 0, raf = 0, active = false, x0 = 0, y0 = 0;
+  const set = p => card.style.setProperty('--p', p.toFixed(3));
+  const stop = () => { active = false; cancelAnimationFrame(raf); set(0); };
+  const tick = () => {
+    if (!active) return;
+    const p = Math.min(1, (performance.now() - start) / ms);
+    set(p);
+    if (p >= 1) { stop(); try { navigator.vibrate?.(12); } catch { /* not supported */ } onDone(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  card.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button,a,input,[data-undo]')) return; x0 = e.clientX; y0 = e.clientY; active = true; start = performance.now(); raf = requestAnimationFrame(tick); });
+  card.addEventListener('pointermove', e => { if (active && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => card.addEventListener(t, stop));
+  card.addEventListener('contextmenu', e => e.preventDefault());
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDone(); } });
+  card.tabIndex = 0;
 }
 
 function logged(app, h, before, verb) {
@@ -198,12 +231,18 @@ export function bind(app, el) {
     setLog(D, id, 1);
     toast(logged(app, id, before, 'Logged'), { label: 'Undo', fn: () => setLog(D, id, null) });
   }));
-  el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => {
+  el.querySelectorAll('[data-cardhold]').forEach(c => bindCardHold(c, () => {
+    const id = c.dataset.cardhold, before = app.result.stats.totalXP;
+    setLog(D, id, 1);
+    toast(logged(app, id, before, 'Logged'), { label: 'Undo', fn: () => setLog(D, id, null) });
+  }));
+  el.querySelectorAll('[data-undo]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
     const id = b.dataset.undo, prev = getLog(D, id);
     setLog(D, id, null);
     toast(`Removed ${HABIT[id].short}`, { label: 'Undo', fn: () => setLog(D, id, prev) });
   });
-  el.querySelectorAll('[data-numopen]').forEach(b => b.onclick = () => openNum(app, D, b.dataset.numopen));
+  el.querySelectorAll('[data-numopen]').forEach(b => { b.onclick = () => openNum(app, D, b.dataset.numopen); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNum(app, D, b.dataset.numopen); } }; });
   el.querySelectorAll('[data-drink]').forEach(b => b.onclick = () => {
     const id = 'drinking', prev = getLog(D, id), cur = prev ?? 0;
     const next = Math.max(0, cur + Number(b.dataset.drink));
