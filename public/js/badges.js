@@ -54,7 +54,8 @@ export function badgeRow(app, size = 'sm') {
   const cells = items.map(({ h, H, streak, tier, pct }) => {
     const [a, b] = progress(h, H);
     const label = `${h.name}: ${streak} week streak, ${METALS[tier]}${pct ? `, +${pct}% XP` : ''}`;
-    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat})" role="img" aria-label="${esc(label)}">
+    const tip = `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP` : 'no bonus yet'}</span><span>This week ${esc(a)} ${esc(b)}</span>`;
+    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat})" ${big ? 'role="img"' : `role="button" tabindex="0" data-btip="${esc(tip)}"`} aria-label="${esc(label)}">
       ${shield(h, streak, tier, big)}
       ${big ? `<span class="pct">${pct ? `+${pct}%` : ''}</span><b class="tnum">${esc(a)}</b><small>${esc(b)}</small>` : `<span class="sn tnum">${streak}</span>`}
     </div>`;
@@ -64,4 +65,33 @@ export function badgeRow(app, size = 'sm') {
     <div class="badges" style="--n:${items.length}">${cells}</div>
     ${all ? `<div class="ribbon"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;
+}
+
+// Tooltips for the small badge row: hover on desktop, tap on touch. One floating box, kept inside the screen.
+let tipEl = null, tipFor = null;
+function hideTip() { tipEl?.remove(); tipEl = null; tipFor = null; }
+function showTip(b) {
+  if (tipFor === b) return;
+  hideTip(); tipFor = b;
+  tipEl = document.createElement('div'); tipEl.className = 'btip'; tipEl.setAttribute('role', 'tooltip'); tipEl.innerHTML = b.dataset.btip;
+  document.body.append(tipEl);
+  const r = b.getBoundingClientRect(), w = tipEl.offsetWidth, vw = document.documentElement.clientWidth;
+  const left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2));
+  tipEl.style.left = `${left}px`; tipEl.style.top = `${r.bottom + 8}px`;
+  tipEl.style.setProperty('--ax', `${r.left + r.width / 2 - left}px`);
+  tipEl.style.borderColor = getComputedStyle(b).getPropertyValue('--metal') || '';
+}
+export function bindBadges(el) {
+  hideTip();
+  el.querySelectorAll('[data-btip]').forEach(b => {
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(b); });
+    b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && tipFor === b) hideTip(); });
+    b.addEventListener('click', e => { e.stopPropagation(); if (tipFor === b) hideTip(); else showTip(b); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } });
+    b.addEventListener('blur', () => { if (tipFor === b) hideTip(); });
+  });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', () => hideTip());
+  window.addEventListener('scroll', () => hideTip(), { passive: true });
 }

@@ -6,7 +6,7 @@ import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr,
 import { esc, fmt, icon, toast, bindHold, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Push from './push.js';
-import { badgeRow, ICON } from './badges.js';
+import { badgeRow, ICON, bindBadges } from './badges.js';
 
 // Card style: hold the whole card to log (Nick picked style 2 on 2026-11-29; style 1 kept for now as the fallback path).
 export const cardStyle = () => 2;
@@ -219,6 +219,7 @@ export function bind(app, el) {
   if (!Stage.mount(el.querySelector('#portrait'), 'portrait')) el.querySelector('#portrait').innerHTML = '';
   else Stage.setHero(app.look(), app.gear());
   animateXP(app, el);
+  bindBadges(el);
 
   el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
     const d = b.dataset.day;
