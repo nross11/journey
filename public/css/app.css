@@ -257,7 +257,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 .h-name .statchip{font-variant-numeric:lining-nums tabular-nums}
 .h-name small{flex-basis:100%;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .h-ctl{flex:none;display:flex;align-items:center}
-.h-ctl .hold{flex:none;width:132px;height:44px;border-radius:12px;font-size:14.5px}
+.h-ctl .hold{flex:none;width:auto;min-width:132px;padding:0 14px;white-space:nowrap;height:44px;border-radius:12px;font-size:14.5px}
 .h-ctl .hold .lbl{gap:8px}
 .h-ctl .ring{width:18px;height:18px;-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px)}
 .donebtn{width:132px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:14.5px;background:color-mix(in srgb,var(--sc) 18%,var(--ink));border:1px solid color-mix(in srgb,var(--sc) 50%,var(--line))}
@@ -292,7 +292,7 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .xpthin i{display:block;height:100%;border-radius:inherit;background:var(--sc);transition:width .6s cubic-bezier(.2,.7,.2,1)}
 .chip.ok{border-color:#4b6a3e;color:#cfe8bd}
 .lvl-pop{position:absolute;right:14px;bottom:22px;font:700 17px var(--body);color:var(--sc);text-shadow:0 1px 6px #000;pointer-events:none;animation:pop 1.6s ease-out forwards}
-@media (max-width:370px){.h-ctl .hold,.donebtn{width:116px}.numctl input{width:82px}.wkdots{gap:4px}.wkdots i{width:15px;height:15px}svg.wkbars{width:129px}}
+@media (max-width:370px){.donebtn{width:116px}.h-ctl .hold{padding:0 10px;font-size:14px}.numctl input{width:82px}.wkdots{gap:4px}.wkdots i{width:15px;height:15px}svg.wkbars{width:129px}}
 
 /* ---------- growth tree sheet ---------- */
 .statline{cursor:pointer}

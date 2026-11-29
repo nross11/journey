@@ -118,7 +118,7 @@ function card(app, h, H, D, T, ws, rest) {
     done = v > 0;
     ctl = done
       ? `<button class="donebtn" data-undo="${h.id}" aria-label="Logged. Tap to undo">${icon('check')}<span>Done</span></button>`
-      : `<button class="hold" data-hold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"><span class="fill"></span><span class="lbl"><span class="ring"></span>Hold to log</span></button>`;
+      : `<button class="hold" data-hold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"><span class="fill"></span><span class="lbl"><span class="ring"></span>Build ${STAT_NAME[h.stat]}</span></button>`;
     week = weekDots(H, days, D, T, s, false);
     prog = H.count >= p.days ? `<b>${H.count}/${p.days}</b> ${icon('check')}` : `<b>${H.count}/${p.days}</b> this week`;
   } else if (k === 'steps' || k === 'cal') {
