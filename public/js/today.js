@@ -8,8 +8,8 @@ import * as Stage from './voxel.js';
 import * as Push from './push.js';
 import { badgeRow, ICON } from './badges.js';
 
-// Trial: two card styles to compare (1 = icon buttons, 2 = hold the whole card). Stored per device only.
-export const cardStyle = () => { try { return localStorage.getItem('journey:cards') === '2' ? 2 : 1; } catch { return 1; } };
+// Card style: hold the whole card to log (Nick picked style 2 on 2026-11-29; style 1 kept for now as the fallback path).
+export const cardStyle = () => 2;
 const sigil = id => `<svg class="sg-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
 
 export function html(app) {
