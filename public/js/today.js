@@ -3,13 +3,11 @@
 import { store, getLog, setLog } from './store.js';
 import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME } from './rules.js';
 import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr, dowLetter } from './dates.js';
-import { esc, fmt, icon, toast, bindHold, statVar } from './ui.js';
+import { esc, fmt, icon, toast, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Push from './push.js';
 import { badgeRow, ICON, bindBadges } from './badges.js';
 
-// Card style: hold the whole card to log (Nick picked style 2 on 2026-11-29; style 1 kept for now as the fallback path).
-export const cardStyle = () => 2;
 const sigil = id => `<svg class="sg-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
 
 export function html(app) {
@@ -62,8 +60,9 @@ function pendingNote(h, ws, T) {
   const a = paramsAt(s, h.id, ws), b = paramsAt(s, h.id, next);
   const ka = kindAt(s, h.id, ws), kb = kindAt(s, h.id, next);
   const parts = [];
-  if (ka !== kb) parts.push(kb === 'cal' ? 'calorie mode' : 'daily rule mode');
-  if (kb === 'days' && h.id === 'eating' && a.rule !== b.rule) parts.push(`rule: ${b.rule}`);
+  if (ka !== kb) parts.push(kb === 'days' ? 'basic' : 'advanced');
+  if (kb === 'days' && b.rule && a.rule !== b.rule) parts.push(`rule: ${b.rule}`);
+  if (kb === 'days' && h.id === 'steps' && a.goal !== b.goal) parts.push(`${fmt(b.goal)} steps`);
   if (targetText(ka, a) !== targetText(kb, b)) parts.push(targetText(kb, b));
   if (!parts.length) return '';
   return `<div class="h-note">New target starts Mon: ${esc(parts.join(', '))}</div>`;
@@ -117,17 +116,13 @@ function card(app, h, H, D, T, ws, rest) {
   const restNote = rest ? ' · rest day, no XP' : '';
   let sub = '', ctl = '', week = '', prog = '', done = false;
 
-  const v2 = cardStyle() === 2;
-  let tapOpen = false, holdCard = false, undo = false;
+  // Every card is held to log. Day habits log straight away; number habits (advanced modes) charge, then ask for the number.
+  let holdCard = false, numHold = false;
   if (k === 'days') {
-    if (h.id === 'eating') sub = esc(p.rule);
+    sub = p.rule ? esc(p.rule) : h.id === 'steps' ? `Goal ${fmt(p.goal)} steps` : '';
     done = v > 0;
-    if (v2) { holdCard = !done; undo = done; }
-    ctl = v2
-      ? `<span class="sigil ${done ? 'on' : ''}" ${done ? `data-undo="${h.id}" role="button" tabindex="0" aria-label="Logged. Tap to undo"` : 'aria-hidden="true"'}>${sigil(h.id)}</span>`
-      : done
-        ? `<button class="sigil on" data-undo="${h.id}" aria-label="${esc(h.name)} logged. Tap to undo">${sigil(h.id)}</button>`
-        : `<button class="sigil hold" data-hold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"><span class="fill"></span>${sigil(h.id)}</button>`;
+    holdCard = !done;
+    ctl = `<span class="sigil ${done ? 'on' : ''}" ${done ? `data-undo="${h.id}" role="button" tabindex="0" aria-label="Logged. Tap to undo"` : 'aria-hidden="true"'}>${sigil(h.id)}</span>`;
     week = weekDots(H, days, D, T, s, false);
     prog = H.count >= p.days ? `<b>${H.count}/${p.days}</b> ${icon('check')}` : `<b>${H.count}/${p.days}</b>`;
   } else if (k === 'steps' || k === 'cal') {
@@ -135,23 +130,22 @@ function card(app, h, H, D, T, ws, rest) {
     const goal = isSteps ? p.goal : p.max;
     done = v != null && (isSteps ? v >= goal : v <= goal);
     sub = v != null ? `<b class="tnum">${fmt(v)}</b> · ${isSteps ? 'goal' : 'under'} ${fmt(goal)}` : `${isSteps ? 'Goal' : 'Under'} ${fmt(goal)} a day`;
-    tapOpen = v2;
-    ctl = v2
-      ? `<span class="sigil ${done ? 'on' : v != null ? 'part' : ''}" aria-hidden="true">${sigil(h.id)}</span>`
-      : `<button class="sigil ${done ? 'on' : v != null ? 'part' : ''}" data-numopen="${h.id}" aria-label="${esc(h.name)}${v != null ? `: ${fmt(v)}` : ''}. Tap to enter">${sigil(h.id)}</button>`;
+    holdCard = numHold = true;
+    ctl = `<span class="sigil ${done ? 'on' : v != null ? 'part' : ''}" aria-hidden="true">${sigil(h.id)}</span>`;
     week = weekBars(H, days, D, T, goal, isSteps);
     prog = H.logged ? `avg <b>${fmt(H.avg)}</b>` : '';
   } else {
-    const count = v ?? 0;
     const over = H.total > p.budget;
-    sub = `Budget ${p.budget} a week`;
-    ctl = `<div class="drinkctl"><button class="sqbtn" data-drink="-1" ${count <= 0 ? 'disabled' : ''} aria-label="Remove a drink">−</button><span class="count tnum" aria-label="Drinks on this day">${count}</span><button class="sigil" data-drink="1" aria-label="Add a drink">${sigil(h.id)}<i class="plus">+</i></button></div>`;
+    done = v != null && !over;
+    sub = v != null ? `<b class="tnum">${fmt(v)}</b> today · budget ${p.budget} a week` : `Budget ${p.budget} a week`;
+    holdCard = numHold = true;
+    ctl = `<span class="sigil ${v != null ? (over ? 'part' : 'on') : ''}" aria-hidden="true">${sigil(h.id)}</span>`;
     week = weekDots(H, days, D, T, s, true);
     prog = `<b class="${over ? 'bad' : ''}">${H.total}/${p.budget}</b>${over ? ' over' : ''}`;
   }
 
-  const attrs = holdCard ? `data-cardhold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"` : tapOpen ? `data-numopen="${h.id}" role="button" tabindex="0" aria-label="${esc(h.name)}. Tap to enter"` : '';
-  return `<article class="habit sf ${v2 ? 'v2' : 'v1'} ${done ? 'done' : ''} ${holdCard ? 'holdable' : ''}" style="${statVar(h.stat)}" ${attrs}>
+  const attrs = holdCard ? `data-cardhold="${h.id}" ${numHold ? 'data-num="1"' : ''} aria-label="Press and hold to log ${esc(h.name)}"` : '';
+  return `<article class="habit sf v2 ${done ? 'done' : ''} ${holdCard ? 'holdable' : ''}" style="${statVar(h.stat)}" ${attrs}>
     ${holdCard ? '<span class="cardfill" aria-hidden="true"></span>' : ''}
     <div class="h-top">
       <div class="h-name"><h3>${STAT_NAME[h.stat]} <span class="lv tnum">${lv.level}</span></h3></div>
@@ -227,13 +221,9 @@ export function bind(app, el) {
     if (diffDays(app.day, todayStr()) > 0) app.day = todayStr();
     app.render();
   });
-  el.querySelectorAll('[data-hold]').forEach(b => bindHold(b, () => {
-    const id = b.dataset.hold, before = app.result.stats.totalXP;
-    setLog(D, id, 1);
-    toast(logged(app, id, before, 'Logged'), { label: 'Undo', fn: () => setLog(D, id, null) });
-  }));
   el.querySelectorAll('[data-cardhold]').forEach(c => bindCardHold(c, () => {
     const id = c.dataset.cardhold, before = app.result.stats.totalXP;
+    if (c.dataset.num) { openNum(app, D, id); return; }
     setLog(D, id, 1);
     toast(logged(app, id, before, 'Logged'), { label: 'Undo', fn: () => setLog(D, id, null) });
   }));
@@ -243,25 +233,18 @@ export function bind(app, el) {
     setLog(D, id, null);
     toast(`Removed ${HABIT[id].short}`, { label: 'Undo', fn: () => setLog(D, id, prev) });
   });
-  el.querySelectorAll('[data-numopen]').forEach(b => { b.onclick = () => openNum(app, D, b.dataset.numopen); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNum(app, D, b.dataset.numopen); } }; });
-  el.querySelectorAll('[data-drink]').forEach(b => b.onclick = () => {
-    const id = 'drinking', prev = getLog(D, id), cur = prev ?? 0;
-    const next = Math.max(0, cur + Number(b.dataset.drink));
-    setLog(D, id, next === 0 && Number(b.dataset.drink) < 0 ? null : next);
-    toast(Number(b.dataset.drink) > 0 ? `Drink added · ${next} on this day` : `Drink removed · ${next} on this day`, { label: 'Undo', fn: () => setLog(D, id, prev) });
-  });
   Push.bindBanner(app, el);
 }
 
 // Steps / calories entry: a small sheet with one number field.
 function openNum(app, D, id) {
-  const h = HABIT[id], isSteps = id === 'steps', prev = getLog(D, id), T = todayStr();
-  const p = paramsAt(store.settings, id, weekStart(D)) || {}, goal = isSteps ? p.goal : p.max;
+  const h = HABIT[id], isSteps = id === 'steps', isDrinks = id === 'drinking', prev = getLog(D, id), T = todayStr();
+  const p = paramsAt(store.settings, id, weekStart(D)) || {}, goal = isSteps ? p.goal : isDrinks ? p.budget : p.max;
   const box = document.createElement('div'); box.className = 'sheet-wrap';
   box.innerHTML = `<div class="sheet-bg" data-close></div><section class="sheet numsheet" role="dialog" aria-label="${esc(h.name)}" style="${statVar(h.stat)}">
     <div class="sheet-head"><span class="statchip">${h.stat}</span><h2>Build ${STAT_NAME[h.stat]}</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
     <form class="numform">
-      <label class="small muted" for="numin">${esc(isSteps ? 'Steps' : 'Calories')} · ${esc(prettyDay(D, T))}${goal ? ` · ${isSteps ? 'goal' : 'under'} ${fmt(goal)}` : ''}</label>
+      <label class="small muted" for="numin">${esc(isSteps ? 'Steps' : isDrinks ? 'Drinks' : 'Calories')} · ${esc(prettyDay(D, T))}${goal != null ? ` · ${isSteps ? 'goal' : isDrinks ? 'budget' : 'under'} ${fmt(goal)}${isDrinks ? ' a week' : ''}` : ''}</label>
       <input id="numin" type="number" inputmode="numeric" min="0" step="1" value="${prev ?? ''}" placeholder="0">
       <div class="numbtns">${prev != null ? '<button type="button" class="btn" data-clear>Clear</button>' : ''}<button type="submit" class="btn primary big">Save</button></div>
     </form></section>`;

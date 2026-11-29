@@ -44,7 +44,7 @@ test('streak multiplier applies in the second week', () => {
 });
 
 test('steps: daily goal days and weekly average', () => {
-  const s = setup({ steps: { goal: 7000 } });
+  const s = setup({ steps: { mode: 'count', goal: 7000 } });
   const logs = {};
   [8000, 6000, 9000, 7500, 7000].forEach((v, i) => log(logs, addDays(W1, i), 'steps', v));
   const r = compute(s, logs, addDays(W1, 7));
@@ -54,12 +54,32 @@ test('steps: daily goal days and weekly average', () => {
 });
 
 test('drinking: 60 XP for a week under budget', () => {
-  const s = setup({ drinking: { budget: 7 } });
+  const s = setup({ drinking: { mode: 'budget', budget: 7 } });
   const logs = {};
   log(logs, W1, 'drinking', 3); log(logs, addDays(W1, 3), 'drinking', 2);
   assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 66);
   log(logs, addDays(W1, 5), 'drinking', 5);
   assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 0);
+});
+
+test('basic modes: steps goal, drinking rule and eating rule count days a week', () => {
+  const s = setup({ steps: null, drinking: null, eating: null });
+  assert.equal(s.habits.steps.hist[0].mode, 'goal');
+  assert.equal(s.habits.drinking.hist[0].days, 6);
+  const logs = {};
+  for (let d = 0; d < 5; d++) { log(logs, addDays(W1, d), 'steps'); log(logs, addDays(W1, d), 'eating'); }
+  for (let d = 0; d < 6; d++) log(logs, addDays(W1, d), 'drinking');
+  const r = compute(s, logs, addDays(W1, 7));
+  for (const id of ['steps', 'drinking', 'eating']) { assert.equal(r.week[W1].habits[id].kind, 'days'); assert.equal(r.week[W1].habits[id].hit, true); }
+});
+
+test('settings saved before basic modes keep the advanced steps and drink budget', () => {
+  const s = setup({});
+  s.habits.steps = { active: [{ from: W1, to: null }], hist: [{ goal: 8000, from: W1 }] };
+  s.habits.drinking = { active: [{ from: W1, to: null }], hist: [{ budget: 5, from: W1 }] };
+  const r = compute(s, {}, addDays(W1, 2));
+  assert.equal(r.week[W1].habits.steps.kind, 'steps');
+  assert.equal(r.week[W1].habits.drinking.kind, 'drinks');
 });
 
 test('calorie mode', () => {
@@ -93,7 +113,7 @@ test('decay after 7 days with no log, floor level 1', () => {
 });
 
 test('decay is per habit, and drinking never decays', () => {
-  const s = setup({ exercise: { days: 3 }, reading: { days: 3 }, drinking: { budget: 7 } });
+  const s = setup({ exercise: { days: 3 }, reading: { days: 3 }, drinking: { mode: 'budget', budget: 7 } });
   const logs = {};
   for (let w = 0; w < 4; w++) for (const d of [0, 1, 2]) { log(logs, addDays(W1, w * 7 + d), 'exercise'); log(logs, addDays(W1, w * 7 + d), 'reading'); }
   for (let w = 4; w < 6; w++) for (const d of [0, 1, 2]) log(logs, addDays(W1, w * 7 + d), 'exercise'); // reading stops
@@ -110,7 +130,7 @@ test('levels', () => {
 });
 
 test('reminder helpers', () => {
-  const s = setup({ exercise: { days: 3 }, drinking: null });
+  const s = setup({ exercise: { days: 3 }, drinking: { mode: 'budget' } });
   const logs = {};
   assert.deepEqual(remainingToday(s, logs, W1), ['exercise']);
   log(logs, W1, 'exercise');

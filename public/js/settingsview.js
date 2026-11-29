@@ -1,6 +1,6 @@
 // Settings: habits and targets, rest mode, reminders, account.
 import { store, updateSettings, isGuest, exportData } from './store.js';
-import { HABITS, DEFAULTS, EATING_RULES, isActive, paramsAt, setParams, setTracked, currentRest, T as TUNE } from './rules.js';
+import { HABITS, RULES, ADVANCED, BASIC, isActive, paramsAt, kindAt, setParams, setTracked, currentRest, T as TUNE } from './rules.js';
 import { addDays, weekStart, todayStr, shortDate, yearOf } from './dates.js';
 import { esc, fmt, toast, statVar } from './ui.js';
 import * as Push from './push.js';
@@ -9,7 +9,7 @@ import { signOut, startFresh } from './main.js';
 // Target changes start next Monday, all at once, so a week never changes its targets halfway through.
 const effFrom = (s, id, ws) => addDays(ws, 7);
 
-const STEP = { exercise: ['days', 1, 1, 7], reading: ['days', 1, 1, 7], steps: ['goal', 500, 1000, 40000], drinking: ['budget', 1, 0, 70] };
+const STEP = { days: [1, 1, 7], goal: [500, 1000, 40000], budget: [1, 0, 70] };
 
 function stepper(id, key, val, label) {
   return `<div class="field"><label>${esc(label)}</label><div class="stepper">
@@ -23,16 +23,7 @@ export function html(app) {
   for (const h of HABITS) {
     const on = isActive(s, h.id, ws);
     out += `<div style="${statVar(h.stat)}"><label class="toggle"><span><b>${esc(h.name)}</b> <span class="statchip">${h.stat}</span></span><input type="checkbox" data-track="${h.id}" ${on ? 'checked' : ''}></label>`;
-    if (on) {
-      if (h.id === 'eating') out += eatingEditor(s, ws, next);
-      else {
-        const eff = effFrom(s, h.id, ws), [key] = STEP[h.id];
-        const cur = paramsAt(s, h.id, ws)[key], nx = paramsAt(s, h.id, eff)[key];
-        const label = h.id === 'steps' ? 'Daily step goal' : h.id === 'drinking' ? 'Weekly drink budget' : 'Days a week';
-        out += stepper(h.id, key, nx, label);
-        if (nx !== cur) out += pendingHtml(next, `${fmt(cur)} ${h.id === 'steps' ? 'steps a day' : h.id === 'drinking' ? 'drinks' : 'days'}`);
-      }
-    }
+    if (on) out += habitEditor(s, h, ws, next);
     out += `<div class="hr"></div></div>`;
   }
   out += `<p class="small faint" style="margin:0">Target changes start next Monday (${esc(shortDate(next))}), all at the same time. This week keeps the targets it started with.</p></section>`;
@@ -65,19 +56,34 @@ function pendingHtml(next, thisWeek) {
   return `<p class="small" style="color:var(--warn);margin:-6px 0 10px">Starts Mon ${esc(shortDate(next))}. This week stays at ${esc(thisWeek)}.</p>`;
 }
 
-function eatingEditor(s, ws, next) {
-  const eff = effFrom(s, 'eating', ws);
-  const cur = paramsAt(s, 'eating', ws), nx = paramsAt(s, 'eating', eff);
-  const pending = nx.mode !== cur.mode || (nx.mode === 'cal' ? nx.max !== cur.max : nx.rule !== cur.rule || nx.days !== cur.days);
-  let out = `<div class="seg" role="group" aria-label="Eating mode"><button data-emode="rule" aria-pressed="${nx.mode !== 'cal'}">Daily rule</button><button data-emode="cal" aria-pressed="${nx.mode === 'cal'}">Calorie maximum</button></div>`;
-  if (nx.mode === 'cal') {
-    out += `<div class="field"><label for="calmax">Daily calorie maximum</label><input type="number" inputmode="numeric" id="calmax" value="${nx.max}"></div>`;
-  } else {
-    out += `<div class="presets">${EATING_RULES.map(r => `<button data-rule="${esc(r)}" aria-pressed="${nx.rule === r}">${esc(r)}</button>`).join('')}</div>
-      <div class="field"><label for="customrule">Or write your own rule</label><input type="text" id="customrule" maxlength="80" value="${EATING_RULES.includes(nx.rule) ? '' : esc(nx.rule)}" placeholder="e.g. Fruit instead of dessert"></div>`;
-    out += stepper('eating', 'days', nx.days, 'Days a week');
+// What a week's setup reads as, to show what this week keeps when next week's differs.
+function setupText(kind, p) {
+  if (kind === 'steps') return `${fmt(p.goal)} steps a day (average)`;
+  if (kind === 'cal') return `under ${fmt(p.max)} calories a day`;
+  if (kind === 'drinks') return `${p.budget} drinks a week`;
+  return `${p.rule ? `"${p.rule}", ` : p.goal ? `${fmt(p.goal)} steps, ` : ''}${p.days} days a week`;
+}
+
+// Editor for one habit. It edits next week's setup (changes start Monday).
+function habitEditor(s, h, ws, next) {
+  const id = h.id, eff = effFrom(s, id, ws);
+  const cur = paramsAt(s, id, ws), nx = paramsAt(s, id, eff), kc = kindAt(s, id, ws), kn = kindAt(s, id, eff);
+  const adv = kn !== 'days';
+  let out = id in ADVANCED ? `<label class="toggle sub"><span>Advanced</span><input type="checkbox" data-adv="${id}" ${adv ? 'checked' : ''}></label>` : '';
+  if (kn === 'steps') out += stepper(id, 'goal', nx.goal, 'Daily step goal (weekly average)');
+  else if (kn === 'drinks') out += stepper(id, 'budget', nx.budget, 'Weekly drink budget');
+  else if (kn === 'cal') out += `<div class="field"><label for="calmax">Daily calorie maximum</label><input type="number" inputmode="numeric" id="calmax" value="${nx.max}"></div>`;
+  else {
+    if (id === 'steps') out += stepper(id, 'goal', nx.goal, 'Daily step goal');
+    if (RULES[id]) {
+      const list = RULES[id];
+      out += `<div class="presets">${list.map(r => `<button data-for="${id}" data-rule="${esc(r)}" aria-pressed="${nx.rule === r}">${esc(r)}</button>`).join('')}</div>
+        <div class="field"><label for="rule-${id}">Or your own rule</label><input type="text" id="rule-${id}" data-customrule="${id}" maxlength="80" value="${list.includes(nx.rule) ? '' : esc(nx.rule)}"></div>`;
+    }
+    out += stepper(id, 'days', nx.days, 'Days a week');
   }
-  if (pending) out += pendingHtml(next, cur.mode === 'cal' ? `under ${fmt(cur.max)} calories` : `"${cur.rule}", ${cur.days} days`);
+  const a = setupText(kc, cur), b = setupText(kn, nx);
+  if (a !== b) out += pendingHtml(next, a);
   return out;
 }
 
@@ -92,19 +98,18 @@ export function bind(app, el) {
   });
   el.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const id = b.dataset.step, key = b.dataset.key, d = Number(b.dataset.d);
-    const [, inc, min, max] = id === 'eating' ? ['days', 1, 1, 7] : STEP[id];
+    const [inc, min, max] = STEP[key];
     const eff = effFrom(store.settings, id, ws);
     const cur = paramsAt(store.settings, id, eff)[key];
     const v = Math.max(min, Math.min(max, cur + d * inc));
     if (v !== cur) updateSettings(s => setParams(s, id, eff, { [key]: v }));
   });
-  const setEating = p => updateSettings(s => setParams(s, 'eating', effFrom(s, 'eating', ws), p));
-  el.querySelectorAll('[data-emode]').forEach(b => b.onclick = () => setEating({ mode: b.dataset.emode }));
-  el.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => setEating({ rule: b.dataset.rule, mode: 'rule' }));
-  const cr = el.querySelector('#customrule');
-  if (cr) cr.onchange = () => { const v = cr.value.trim(); if (v) setEating({ rule: v, mode: 'rule' }); };
+  const setNext = (id, p) => updateSettings(s => setParams(s, id, effFrom(s, id, ws), p));
+  el.querySelectorAll('[data-adv]').forEach(i => i.onchange = () => { const id = i.dataset.adv; setNext(id, { mode: i.checked ? ADVANCED[id] : BASIC[id] }); });
+  el.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => setNext(b.dataset.for, { rule: b.dataset.rule }));
+  el.querySelectorAll('[data-customrule]').forEach(i => i.onchange = () => { const v = i.value.trim(); if (v) setNext(i.dataset.customrule, { rule: v }); });
   const cm = el.querySelector('#calmax');
-  if (cm) cm.onchange = () => { const v = Math.round(Number(cm.value)); if (v > 0) setEating({ max: v, mode: 'cal' }); };
+  if (cm) cm.onchange = () => { const v = Math.round(Number(cm.value)); if (v > 0) setNext('eating', { max: v }); };
   el.querySelector('#startrest')?.addEventListener('click', () => {
     const end = el.querySelector('#restend').value || null;
     updateSettings(s => { s.rest = (s.rest || []).concat({ start: T, end: end && end >= T ? end : null }); });
@@ -125,5 +130,4 @@ export function bind(app, el) {
   };
   el.querySelector('#signout').onclick = () => signOut();
   Push.bindSettings(app, el);
-  void DEFAULTS;
 }
