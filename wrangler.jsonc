@@ -17,12 +17,13 @@
   },
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true },
-  // Settings for preview deployments of branches (`wrangler preview`). Same database and public values as production.
+  // Preview deployments of branches (`wrangler preview`): their own test database, never the live one.
   "previews": {
     "d1_databases": [
-      { "binding": "DB", "database_name": "journey", "database_id": "2ae0e36e-48a3-49be-a23b-bdb81b880ba1", "migrations_dir": "migrations" }
+      { "binding": "DB", "database_name": "journey-preview", "database_id": "d90bb541-9109-49cb-826e-95a4816e506a", "migrations_dir": "migrations" }
     ],
     "vars": {
+      "PREVIEW": "1",
       "GOOGLE_CLIENT_ID": "",
       "ALLOWED_EMAILS": "",
       "VAPID_PUBLIC_KEY": "BBXliFOoYtbD0PEGlZy3ckLxVX1b3L9Sl-r31vU12jj1Xca-p9anbcGTgcL6690pPKJw4879ONTN7FzimWQImig",

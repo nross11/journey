@@ -34,7 +34,7 @@ async function route(req, env, url) {
   if (m !== 'GET' && p !== '/api/auth/google/redirect' && req.headers.get('origin') !== url.origin) return err(403, 'bad_origin');
 
   if (p === '/api/config' && m === 'GET') {
-    return json({ googleClientId: env.GOOGLE_CLIENT_ID || '', devLogin: devAllowed(env, url), vapidPublicKey: env.VAPID_PUBLIC_KEY || '' });
+    return json({ googleClientId: env.GOOGLE_CLIENT_ID || '', devLogin: devAllowed(env, url), vapidPublicKey: env.VAPID_PUBLIC_KEY || '', preview: env.PREVIEW === '1' });
   }
   if (p === '/api/auth/google' && m === 'POST') {
     const { credential } = await req.json().catch(() => ({}));

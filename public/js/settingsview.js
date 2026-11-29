@@ -4,7 +4,7 @@ import { HABITS, DEFAULTS, EATING_RULES, isActive, paramsAt, setParams, setTrack
 import { addDays, weekStart, todayStr, shortDate, yearOf } from './dates.js';
 import { esc, fmt, toast, statVar } from './ui.js';
 import * as Push from './push.js';
-import { signOut } from './main.js';
+import { signOut, startFresh } from './main.js';
 
 // Target changes start next Monday, all at once, so a week never changes its targets halfway through.
 const effFrom = (s, id, ws) => addDays(ws, 7);
@@ -56,7 +56,7 @@ export function html(app) {
   out += `<section class="group"><h2>Account</h2>
     <p style="margin:0 0 10px">${isGuest() ? 'Using Journey without an account. Data stays on this device.' : `Signed in as ${esc(store.user.email || store.user.name || '')}.`}</p>
     ${isGuest() ? '' : `<p class="small muted" style="margin:0 0 10px">Sync: ${esc({ ok: 'up to date', offline: 'offline, will retry', error: 'last sync failed, will retry', idle: 'waiting', signedOut: 'signed out' }[store.syncState] || store.syncState)}</p>`}
-    <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button></div></section>
+    <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button>${app.config.preview ? '<button class="btn" id="fresh">Start fresh</button>' : ''}</div></section>
     <p class="small faint">Journey prototype. XP, levels, decay and combat numbers are first guesses to tune while testing.</p>`;
   return out;
 }
@@ -82,6 +82,7 @@ function eatingEditor(s, ws, next) {
 }
 
 export function bind(app, el) {
+  el.querySelector('#fresh')?.addEventListener('click', () => startFresh());
   const T = todayStr(), ws = weekStart(T);
   el.querySelectorAll('[data-track]').forEach(i => i.onchange = () => {
     const on = i.checked, id = i.dataset.track;

@@ -122,6 +122,14 @@ async function enter(user) {
   if (!isGuest()) Push.refresh(app);
 }
 
+// Preview builds only: wipe this device's Journey data and go back to the sign-in screen (zero state).
+export async function startFresh() {
+  if (!app.config.preview) return;
+  try { if (!isGuest()) await api('/api/logout', { method: 'POST', body: {} }); } catch { /* offline: local wipe still works */ }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('journey:')) localStorage.removeItem(k); } catch { /* storage blocked */ }
+  location.reload();
+}
+
 export async function signOut() {
   try { if (!isGuest()) { await Push.unsubscribe(app); await api('/api/logout', { method: 'POST', body: {} }); } } catch { /* offline: local sign-out still works */ }
   setLastUser(null);
