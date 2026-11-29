@@ -131,6 +131,7 @@ async function onAct(id) {
     switch (e.t) {
       case 'hit': await Stage.heroAttack(e.target, e.kind); floater(String(e.dmg), 'dmg', e.target); await Stage.enemyHurt(e.target, e.killed);
         if (e.killed) msgs.push('Enemy down.'); break;
+      case 'regen': if (e.amount) floater(`+${e.amount}`, 'heal', 'hero'); break;
       case 'heal': Stage.heroHeal(); floater(`+${e.amount}`, 'heal', 'hero'); await wait(450); break;
       case 'guard': Stage.setGuard(true); floater('Guard', 'note', 'hero'); await wait(300); break;
       case 'buff': Stage.setGuard(true); floater('Quick Step', 'note', 'hero'); await wait(200); break;

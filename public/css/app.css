@@ -293,3 +293,26 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .chip.ok{border-color:#4b6a3e;color:#cfe8bd}
 .lvl-pop{position:absolute;right:14px;bottom:22px;font:700 17px var(--body);color:var(--sc);text-shadow:0 1px 6px #000;pointer-events:none;animation:pop 1.6s ease-out forwards}
 @media (max-width:370px){.h-ctl .hold,.donebtn{width:116px}.numctl input{width:82px}.wkdots{gap:4px}.wkdots i{width:15px;height:15px}svg.wkbars{width:129px}}
+
+/* ---------- growth tree sheet ---------- */
+.statline{cursor:pointer}
+.statline .lv small{font-size:16px;color:var(--faint);margin-left:4px}
+.sheet-wrap{position:fixed;inset:0;z-index:70}
+.sheet-bg{position:absolute;inset:0;background:rgba(10,8,14,.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;max-height:86vh;overflow-y:auto;background:var(--ink-2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:14px var(--gutter) calc(var(--sab) + 18px)}
+.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;position:sticky;top:-14px;background:var(--ink-2);padding:6px 0}
+.sheet-head h2{flex:1;font-size:22px}
+.tree{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.tree li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:start;padding:8px 10px;border-radius:10px;font-size:14px}
+.tree li .tl{font-weight:700;color:var(--faint);font-size:15px;text-align:center}
+.tree li b{font-weight:600}
+.tree li .tx{font-size:12px;color:var(--faint)}
+.tree li .mst{display:block;color:var(--sc);font-weight:700;font-size:13.5px;margin-top:2px}
+.tree li.ms{background:color-mix(in srgb,var(--sc) 8%,transparent)}
+.tree li.later .mst{color:var(--muted);font-weight:500}
+.tree li.done{opacity:.55}
+.tree li.done .tl{color:var(--sc)}
+.tree li.cur{background:color-mix(in srgb,var(--sc) 18%,var(--ink));box-shadow:inset 0 0 0 1px var(--sc);opacity:1}
+.tree li.cur .tl{color:var(--sc)}
+.tree li.cur .xpbar i{background:var(--sc)}
+.tree li.cur small{color:var(--muted);font-size:12px}

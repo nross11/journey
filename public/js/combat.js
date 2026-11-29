@@ -21,6 +21,13 @@ export const SKILLS = {
   SPI: { id: 'mend', name: 'Mend', cost: 2, desc: 'Heal yourself. Twice per fight.' },
   STA: { id: 'second', name: 'Second Wind', cost: 0, desc: 'Big heal and +2 energy. Once per run.' },
 };
+export const SKILLS2 = {
+  STR: { name: 'Cleave', desc: 'Hits every enemy at once.' },
+  AGI: { name: 'Riposte', desc: 'Counter the next attack against you.' },
+  INT: { name: 'Frost Bind', desc: 'Freeze an enemy so it loses its next turn.' },
+  SPI: { name: 'Ward', desc: 'A shield that soaks up the next hits.' },
+  STA: { name: 'Iron Will', desc: 'Survive one killing blow with 1 health.' },
+};
 export const SKILL_UNLOCK = 3; // Skill 1 unlocks at stat level 3; ranks at 3 / 10 / 22
 export const skillRank = L => (L >= 22 ? 3 : L >= 10 ? 2 : L >= SKILL_UNLOCK ? 1 : 0);
 const rankMult = r => 1 + 0.2 * (r - 1);
@@ -36,7 +43,7 @@ export const TUNE = {
   winTarget: 0.65, // win chance after one on-track week, against a freshly set boss
   bossHP: 240, bossAtk: 5, atkExp: 0.6, // boss HP grows with s, attack with s^atkExp (knob for builds that can't grow HP)
   trashHP: 15, trashAtk: 3,
-  simRuns: 160,
+  simRuns: 240,
 };
 export function newGame() {
   return { v: 2, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 };
@@ -85,6 +92,8 @@ export function playerFrom(stats, game) {
     dodge: agi ? Math.min(0.35, 0.04 * P('AGI') * (1 + g.AGI)) : 0,
     fire: 10 * P('INT') * (1 + g.INT),
     heal: 12 * P('SPI') * (1 + g.SPI),
+    // Spirit: a little health back every turn, and +1 energy every third turn.
+    regen: stats.SPI?.tracked ? Math.max(1, Math.round(2 * P('SPI') * (1 + g.SPI))) : 0,
     skills, g,
   };
 }
@@ -239,6 +248,12 @@ export function act(run, actionId, targetIndex = 0) {
     run.phase = 'between';
     if (run.tutorial) { run.over = true; run.result = 'tutorial'; }
   } else {
+    if (p.regen) {
+      const h = Math.min(p.maxHP - p.hp, p.regen);
+      const en = run.round % 3 === 0 && p.en < p.maxEn ? 1 : 0;
+      p.hp += h; p.en += en;
+      if (h || en) ev.push({ t: 'regen', amount: h, en });
+    }
     newRound(run);
   }
   return ev;

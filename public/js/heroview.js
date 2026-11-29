@@ -1,7 +1,7 @@
 // Hero screen: the character, stat levels and skills, gear, and the boss.
 import { store, setGame } from './store.js';
-import { STATS, STAT_NAME, STAT_HABIT, HABIT } from './rules.js';
-import { SKILLS, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName } from './combat.js';
+import { STATS, STAT_NAME, STAT_HABIT, HABIT, T as RT, cumXP } from './rules.js';
+import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE } from './combat.js';
 import { esc, fmt, statVar, toast } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -18,14 +18,14 @@ export function html(app) {
     const x = st[s], sk = SKILLS[s], rank = x.tracked ? skillRank(x.level) : 0;
     const skillTxt = !x.tracked ? `Not tracked. Track ${HABIT[STAT_HABIT[s]].name.toLowerCase()} to grow it.`
       : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks at level ${SKILL_UNLOCK}.`;
-    out += `<div class="statline ${x.tracked ? '' : 'off'}" style="${statVar(s)}">
+    out += `<div class="statline ${x.tracked ? '' : 'off'}" style="${statVar(s)}" data-tree="${s}" role="button" tabindex="0" aria-label="${STAT_NAME[s]} growth tree">
       <span class="statchip" style="text-align:center">${s}</span>
       <div><div class="nm">${STAT_NAME[s]} <span class="faint small tnum">${x.tracked && x.need ? `${fmt(x.into)} / ${fmt(x.need)} XP` : ''}</span></div>
         <div class="xpbar"><i style="width:${x.tracked ? Math.round(x.frac * 100) : 0}%"></i></div>
         <div class="small muted" style="margin-top:4px">${esc(skillTxt)}</div></div>
-      <span class="lv tnum">${x.level}</span></div>`;
+      <span class="lv tnum">${x.level}<small>›</small></span></div>`;
   }
-  out += `</div><p class="small faint">Character level is the average of the stats you track. Every number here is a first guess we'll tune while testing.</p>`;
+  out += `</div><p class="small faint">Tap a stat to see what every level gives. Character level is the average of the stats you track. Numbers are first guesses to tune while testing.</p>`;
 
   out += `<div class="section-title">Gear</div><div class="gear">`;
   for (const slot of SLOTS) {
@@ -48,7 +48,51 @@ export function html(app) {
   return out;
 }
 
+// ---- growth tree ----
+const pw = L => Math.pow(1 + TUNE.perLevel, L - 1);
+const EFFECT = {
+  STR: { what: 'Basic attack damage', val: L => `${(7 * pw(L)).toFixed(1)} attack` },
+  AGI: { what: 'Dodge chance, and you act before enemies', val: L => `${Math.min(35, 4 * pw(L)).toFixed(1)}% dodge` },
+  INT: { what: 'Firebolt damage (and your basic attack if you don\'t track Strength)', val: L => `${(10 * pw(L)).toFixed(1)} Firebolt` },
+  SPI: { what: 'Health back every turn, +1 energy every third turn, and Mend healing', val: L => `+${Math.max(1, Math.round(2 * pw(L)))} HP a turn` },
+  STA: { what: 'Maximum health', val: L => `${Math.round(60 * pw(L))} HP` },
+};
+function milestones(s, L) {
+  const a = SKILLS[s], b = SKILLS2[s], m = [];
+  if (L === SKILL_UNLOCK) m.push(`Unlocks ${a.name}: ${a.desc}`);
+  if (L === 10) m.push(`${a.name} rank 2 (+20%)`);
+  if (L === 15) m.push(`Unlocks ${b.name}: ${b.desc} (coming later)`);
+  if (L === 22) m.push(`${a.name} rank 3 (+20%) · ${b.name} rank 2 (coming later)`);
+  if (L === 30) m.push(`${b.name} rank 3 (coming later) · max level`);
+  return m;
+}
+function treeHtml(app, s) {
+  const x = app.result.stats[s], E = EFFECT[s];
+  let rows = '';
+  for (let L = 1; L <= RT.levelCap; L++) {
+    const cur = x.tracked && L === x.level, done = x.tracked && L < x.level;
+    const ms = milestones(s, L), later = L >= 15 && ms.length && ms.every(t => t.includes('coming later'));
+    rows += `<li class="${cur ? 'cur' : done ? 'done' : ''} ${ms.length ? 'ms' : ''} ${later ? 'later' : ''}">
+      <span class="tl tnum">${L}</span><div><b class="tnum">${E.val(L)}</b>${ms.map(t => `<span class="mst">${esc(t)}</span>`).join('')}
+      ${cur && x.need ? `<div class="xpbar"><i style="width:${Math.round(x.frac * 100)}%"></i></div><small class="tnum">${fmt(x.into)} / ${fmt(x.need)} XP to level ${L + 1}</small>` : ''}</div>
+      <span class="tx tnum">${L === 1 ? 'start' : `${fmt(cumXP(L))} XP`}</span></li>`;
+  }
+  return `<div class="sheet-bg" data-close></div><section class="sheet" role="dialog" aria-label="${STAT_NAME[s]} growth tree" style="${statVar(s)}">
+    <div class="sheet-head"><span class="statchip">${s}</span><h2>${STAT_NAME[s]}</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <p class="muted small" style="margin:0 0 4px">${esc(E.what)}. Every level is +${Math.round(TUNE.perLevel * 100)}%. Grows from ${esc(HABIT[STAT_HABIT[s]].name.toLowerCase())}: 60 XP a level.</p>
+    ${x.tracked ? '' : `<p class="small" style="color:var(--warn);margin:0 0 4px">Not tracked, so it stays at level 1. Track ${esc(HABIT[STAT_HABIT[s]].name.toLowerCase())} in Settings to grow it.</p>`}
+    <ol class="tree">${rows}</ol></section>`;
+}
+function openTree(app, s) {
+  const box = document.createElement('div'); box.className = 'sheet-wrap'; box.innerHTML = treeHtml(app, s);
+  document.body.append(box); document.body.style.overflow = 'hidden';
+  const close = () => { box.remove(); document.body.style.overflow = ''; };
+  box.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  box.querySelector('.cur')?.scrollIntoView({ block: 'center' });
+}
+
 export function bind(app, el) {
+  el.querySelectorAll('[data-tree]').forEach(b => { b.onclick = () => openTree(app, b.dataset.tree); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTree(app, b.dataset.tree); } }; });
   if (Stage.mount(el.querySelector('#herostage'), 'hero')) Stage.setHero(app.look(), app.gear());
   else el.querySelector('#herostage').innerHTML = '<p class="muted" style="padding:16px">3D view unavailable on this device.</p>';
   el.querySelectorAll('[data-equip]').forEach(b => b.onclick = () => {

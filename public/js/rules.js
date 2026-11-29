@@ -42,10 +42,11 @@ export const T = {
   expectedUnits: { steps: 5, cal: 5, drinks: 7 }, // on-track "boss units" per week
 };
 
-export const levelCost = L => Math.round(60 * Math.pow(1.07, L - 1)); // XP to go from L to L+1
+export const levelCost = L => 60; // XP to go from L to L+1. Flat, so every on-track week grows you about the same (Nick, 2026-11-29)
 const CUM = [0, 0]; // CUM[L] = total XP needed to reach level L
 for (let L = 2; L <= T.levelCap; L++) CUM[L] = CUM[L - 1] + levelCost(L - 1);
 export const maxXP = CUM[T.levelCap];
+export const cumXP = L => CUM[L] ?? maxXP; // total XP needed to reach level L
 
 export function levelInfo(xp) {
   let L = 1;
