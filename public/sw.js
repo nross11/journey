@@ -1,5 +1,5 @@
 // Journey service worker: offline app shell + reminder notifications.
-const CACHE = 'journey-v6';
+const CACHE = 'journey-v7';
 const SHELL = ['/', '/index.html', '/css/app.css', '/vendor/three.min.js', '/manifest.webmanifest', '/icons/icon-192.png',
   '/js/main.js', '/js/store.js', '/js/rules.js', '/js/dates.js', '/js/combat.js', '/js/ui.js', '/js/voxel.js', '/js/today.js',
   '/js/journal.js', '/js/badges.js', '/js/heroview.js', '/js/settingsview.js', '/js/onboarding.js', '/js/battle.js', '/js/battleview.js', '/js/push.js', '/js/update.js'];

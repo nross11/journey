@@ -308,15 +308,21 @@ export function compute(settings, logs, today) {
 
 export function statSummary(xp, settings, today) {
   const out = {};
-  let sum = 0, n = 0;
+  let sum = 0, n = 0; // sum of tracked levels, counting partial levels
   for (const s of STATS) {
     const tracked = isTracked(settings, STAT_HABIT[s], today);
     const li = levelInfo(xp[s] || 0);
     const level = tracked ? li.level : T.untrackedLevel;
     out[s] = { ...li, level, tracked, xp: xp[s] || 0 };
-    if (tracked) { sum += level; n++; }
+    if (tracked) { sum += level + (li.need ? li.frac : 0); n++; }
   }
-  out.charLevel = n ? Math.floor(sum / n) : 1;
+  // Character level = average tracked stat level, partial levels included, so the pane bar fills steadily.
+  const avg = n ? sum / n : 1;
+  out.charLevel = Math.min(T.levelCap, Math.floor(avg));
+  const atCap = out.charLevel >= T.levelCap;
+  out.charNeed = n ? n * levelCost(out.charLevel) : 0; // XP across your tracked stats from this level to the next
+  out.charInto = atCap ? out.charNeed : Math.floor((avg - out.charLevel) * out.charNeed);
+  out.charFrac = atCap ? 1 : avg - out.charLevel;
   out.totalXP = STATS.reduce((a, s) => a + (xp[s] || 0), 0);
   return out;
 }
