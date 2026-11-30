@@ -577,3 +577,4 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 /* Small shields: the stat letters take the icon's place so the streak number below never covers them. */
 .badgerow.sm .shield .ico{display:none}
 .badgerow.sm .shield .abbr{font-size:17px;transform:translateY(-12px)}
+.statchip{text-shadow:none}

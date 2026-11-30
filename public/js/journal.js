@@ -30,8 +30,10 @@ function habitCard(h, r, cur) {
   const weeks = r.weeks.filter(w => w.habits[h.id]).slice(-WEEKS);
   const vals = weeks.map(w => ({ ws: w.ws, H: w.habits[h.id], done: w.complete, wv: weekValue(w.habits[h.id]) }));
   const finished = vals.filter(o => o.done);
-  const hits = finished.filter(o => o.H.hit).length;
-  const best = r.best[h.id] || 0;
+  // This week counts once its target is already hit, the same way the shield above counts it.
+  const now = vals.find(o => !o.done && o.H.hit);
+  const hits = finished.filter(o => o.H.hit).length + (now ? 1 : 0), counted = finished.length + (now ? 1 : 0);
+  const best = Math.max(r.best[h.id] || 0, now?.H.streakShown || 0);
   const nums = vals.flatMap(o => [o.wv.v ?? 0, o.wv.target]);
   const max = Math.max(1, ...nums) * 1.12;
   const n = Math.max(vals.length, 4), Wd = 340, Ht = 110, padB = 18, padT = 6, slot = Wd / n, bw = Math.min(18, slot - 8);
@@ -51,8 +53,8 @@ function habitCard(h, r, cur) {
   const st = r.stats[h.stat];
   const from = lv[0] ?? st.level;
   return `<section class="hcard" style="${statVar(h.stat)}">
-    <h3>${esc(h.name)}<span class="statchip">${h.stat} ${st.level}</span></h3>
-    <div class="hsum tnum"><span>Hit ${hits} of ${finished.length} weeks</span><span>Best streak ${best} wk</span></div>
+    <h3>${esc(h.name)}</h3>
+    <div class="hsum tnum"><span>Hit ${hits} of ${counted} weeks</span><span>Best streak ${best} wk</span></div>
     <svg class="chart" viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${esc(h.name)} by week">${g}</svg>
     <div class="tip-out small tnum" data-default="${esc(last ? weekText(last, true) : '')}">${esc(last ? weekText(last, true) : '')}</div>
     <div class="lvline small"><span>${STAT_NAME[h.stat]} ${from} → ${st.level}</span>${spark(lv)}</div>
