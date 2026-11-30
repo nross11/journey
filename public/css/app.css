@@ -1,12 +1,15 @@
-/* Journey: one dark, warm "dusk" theme on purpose (matches the voxel forest). */
+/* Journey: one dark, warm tavern theme on purpose (oak, tooled leather, brass; matches the voxel forest). */
 :root{
-  --ink:#1f1c26; --ink-2:#2a2633; --ink-3:#353041; --line:#3b3647;
-  --parch:#ebe1cc; --muted:#a69c8e; --faint:#756d64;
+  --ink:#170f0a; --ink-2:#33241a; --ink-3:#4a3426; --line:#4a3526;
+  --parch:#efe2c8; --muted:#bba78a; --faint:#8a7660; --gild:#f3dfb6;
   --brass:#c9a45f; --brass-2:#e0bf7c;
   --good:#8fbf73; --warn:#e0a24c; --bad:#d06a5a; --rest:#7d93b8;
   --STR:#e76624; --AGI:#00a888; --INT:#338ced; --SPI:#e24d8b; --STA:#d28e05;
   --display:"Spectral SC","Cormorant SC",Georgia,serif;
   --body:"Alegreya Sans","Gill Sans","Trebuchet MS",system-ui,sans-serif;
+  --tex-leather:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-oak:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --leather:var(--tex-leather),radial-gradient(120% 140% at 0% 0%,#4a3324 0%,#33241a 55%,#291c14 100%);
   --nav-h:62px;
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
   --gutter:max(16px,env(safe-area-inset-left,0px));
@@ -333,6 +336,8 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .shield .field{fill:#221e29;stroke:rgba(0,0,0,.5);stroke-width:1.4}
 .shield .ico{color:var(--metal-hi)}
 .shield.iron .ico{color:#9a9ea6}
+.shield .abbr{font:800 15px var(--body);letter-spacing:.04em;fill:var(--metal-hi)}
+.shield.iron .abbr{fill:#a3a8b0}
 .shield .num{font:800 17px var(--body);fill:var(--metal-hi);font-variant-numeric:lining-nums tabular-nums}
 .badge.gold .shield{filter:drop-shadow(0 0 6px rgba(255,200,90,.55))}
 .badge.silver .shield{filter:drop-shadow(0 0 4px rgba(220,235,255,.3))}
@@ -352,13 +357,21 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .badgerow.lg .badge b{font:800 20px/1 var(--body);color:var(--metal-hi);margin-top:6px;font-variant-numeric:lining-nums tabular-nums}
 .badgerow.lg .badge b small{font:600 12px var(--body);color:var(--muted);margin-left:2px}
 .badgerow.lg .badge > small{font-size:12px;color:var(--parch);line-height:1.2;margin-top:4px;overflow-wrap:anywhere}
-.ribbon{position:relative;margin:8px auto 0;width:max-content;max-width:100%;padding:4px 22px;font:700 13px/1.2 var(--display);letter-spacing:.06em;color:#ffe6a6;
-  background:linear-gradient(180deg,#a63a3a,#6e2028);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%);
-  transform-origin:center;animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .badgerow.sm{width:fit-content;max-width:100%;min-width:0}
-.badgerow.sm .ribbon{font-size:11px;padding:2px 16px;margin-top:6px;width:auto;text-align:center}
+/* Streak bonus banner: a crimson cloth ribbon with gold trim, its tails folded back behind it. */
+.ribbon{position:relative;display:block;height:34px;margin:16px 26px 10px;transform-origin:center;animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both}
 .ribbon.still{animation:none}
-.badgerow.lg .ribbon{display:block;width:auto;margin:12px 0 0;padding:6px 26px;font-size:14px;text-align:center}
+.ribbon span{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;height:100%;padding:0 8px;white-space:nowrap;
+  font:700 13px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:#ffe6b0;text-shadow:0 1px 0 #3d0b10,0 0 8px rgba(255,190,110,.25);
+  background:linear-gradient(180deg,#c64a40 0%,#a1302f 38%,#7c1f25 100%);border-top:2px solid #e0b55e;border-bottom:2px solid #b48536;
+  box-shadow:0 4px 8px rgba(0,0,0,.45)}
+.ribbon span::after{content:"";position:absolute;inset:3px 0;border-top:1px dashed rgba(255,214,150,.45);border-bottom:1px dashed rgba(255,214,150,.35);pointer-events:none}
+.ribbon .tail{position:absolute;top:9px;height:100%;width:36px;z-index:0;background:linear-gradient(180deg,#8c252a,#5c141a);border-top:2px solid #a77a33;border-bottom:2px solid #8a6127}
+.ribbon .tail.l{left:-26px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,11px 50%)}
+.ribbon .tail.r{right:-26px;clip-path:polygon(0 0,100% 0,calc(100% - 11px) 50%,100% 100%,0 100%)}
+.ribbon .tail::after{content:"";position:absolute;bottom:-2px;width:10px;height:11px;background:#320a0e}
+.ribbon .tail.l::after{right:0;clip-path:polygon(0 0,100% 0,100% 100%)}
+.ribbon .tail.r::after{left:0;clip-path:polygon(0 0,100% 0,0 100%)}
 @keyframes unfurl{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
 
 /* ---------- Quests character frame ---------- */
@@ -474,3 +487,93 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .badgerow.lg .badge{align-content:start}
 .badgerow.lg .badge .glow{top:38px;width:110px}
 .badgerow.lg .badge.gold .glow{width:140px}
+
+/* ================= Tavern look: oak walls, tooled-leather panels with brass edges and stitching, brass fittings ================= */
+html{background:var(--tex-oak),linear-gradient(180deg,#2a1d15,#1c140f 50%,#150f0b) fixed;background-color:#1c140f}
+html,body{background-color:#1c140f}
+body{background:transparent}
+h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px rgba(255,190,90,.12)}
+/* Leather panels */
+.habit,.frame,.card,.hcard,.stat,.statline,.slotrow,.group,.banner,.pick button,.runcard,.lootcard,.tip,.sheet{
+  position:relative;background:var(--leather);border:1px solid #0f0906;
+  box-shadow:inset 0 0 0 3px rgba(0,0,0,.22),inset 0 0 0 4px rgba(214,170,98,.2),0 6px 14px rgba(0,0,0,.45)}
+.frame.pinned{position:fixed}
+.sheet{position:absolute;border-bottom:0;box-shadow:inset 0 0 0 3px rgba(0,0,0,.22),inset 0 0 0 4px rgba(214,170,98,.2),0 -10px 30px rgba(0,0,0,.55)}
+.sheet-head{background:#33241a;z-index:2;box-shadow:0 6px 8px -6px rgba(0,0,0,.6)}
+/* stitching just inside the brass edge */
+.habit::after,.frame::after,.card::after,.hcard::after,.group::after,.banner::after,.runcard::after,.sheet::after{content:"";position:absolute;inset:7px;border-radius:10px;border:1.5px dashed rgba(230,196,140,.24);pointer-events:none}
+.stat::after,.statline::after,.slotrow::after,.pick button::after,.lootcard::after,.tip::after{content:"";position:absolute;inset:5px;border-radius:8px;border:1px dashed rgba(230,196,140,.2);pointer-events:none}
+.sheet::after{border-bottom:0;border-radius:14px 14px 0 0;bottom:0}
+.habit::before{display:none}
+.habit.done,.habit.sf.done{background:linear-gradient(color-mix(in srgb,var(--sc) 10%,transparent),color-mix(in srgb,var(--sc) 10%,transparent)),var(--leather);border-color:#0f0906}
+.frame.celebrate{border-color:var(--brass);box-shadow:inset 0 0 0 3px rgba(0,0,0,.22),inset 0 0 0 4px rgba(224,191,124,.5),0 0 0 2px rgba(224,191,124,.35),0 0 28px rgba(224,191,124,.35)}
+.frame.pinned{box-shadow:inset 0 0 0 3px rgba(0,0,0,.22),inset 0 0 0 4px rgba(214,170,98,.2),0 10px 24px rgba(0,0,0,.55)}
+.frame.pinned::after{inset:5px;border-radius:9px}
+.pick button[aria-pressed="true"]{border-color:#0f0906;box-shadow:inset 0 0 0 3px rgba(0,0,0,.22),inset 0 0 0 2px var(--brass),inset 0 0 0 4px var(--brass),0 6px 14px rgba(0,0,0,.45)}
+.banner.rest{background:linear-gradient(rgba(90,110,150,.16),rgba(90,110,150,.16)),var(--leather)}
+.tip{background:linear-gradient(rgba(110,150,90,.14),rgba(110,150,90,.14)),var(--leather)}
+.portrait{box-shadow:0 0 0 2px #7a5528,0 0 0 3px #1a110b,inset 0 0 14px rgba(0,0,0,.55)}
+/* Brass fittings */
+.btn,.iconbtn,.stepper button,.drinkctl .sqbtn,.numctl .btn{background:linear-gradient(180deg,#4f3828,#33241a);border:1px solid #7a5528;color:var(--gild);
+  box-shadow:inset 0 1px 0 rgba(255,220,160,.14),0 2px 0 #0d0805,0 3px 6px rgba(0,0,0,.35)}
+.btn:active,.iconbtn:active,.stepper button:active{transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,220,160,.1),0 1px 0 #0d0805}
+.btn.primary{background:radial-gradient(120% 140% at 35% 20%,#f2d48c,#c99a4c 55%,#8f6526);border-color:#3a250f;color:#2a1a0a;text-shadow:0 1px 0 rgba(255,235,190,.35);
+  box-shadow:inset 0 1px 0 rgba(255,245,210,.55),inset 0 -2px 0 rgba(0,0,0,.25),0 2px 0 #2a1a0a,0 3px 8px rgba(0,0,0,.45)}
+.btn.ghost{background:none;box-shadow:none;border-color:#6b4a24}
+.counter .btn.plus,.drinkctl .btn.plus{background:linear-gradient(180deg,color-mix(in srgb,var(--sc) 35%,#4f3828),color-mix(in srgb,var(--sc) 18%,#33241a));border-color:color-mix(in srgb,var(--sc) 55%,#7a5528)}
+.sigil{background:radial-gradient(circle at 35% 30%,#f2d48c,#b7883d 60%,#7a5520);border:1px solid #2a1a0a;color:#2a1a0a;
+  box-shadow:inset 0 1px 0 rgba(255,245,210,.5),inset 0 -3px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.5)}
+.sigil .plus{color:#2a1a0a}
+.sigil.part{border-color:var(--sc);box-shadow:0 0 0 2px var(--sc),inset 0 -3px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.5)}
+.sigil.on{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--sc) 60%,#fff),var(--sc) 60%,color-mix(in srgb,var(--sc) 70%,#000));border-color:#2a1a0a;color:#1a110b;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.3),0 0 14px color-mix(in srgb,var(--sc) 45%,transparent)}
+.sigil.hold .fill{opacity:.6}
+.donebtn,.logged{background:linear-gradient(180deg,color-mix(in srgb,var(--sc) 24%,#3d2b1f),color-mix(in srgb,var(--sc) 12%,#2a1d15));border-color:color-mix(in srgb,var(--sc) 55%,#7a5528)}
+.hold:not(.sigil){background:linear-gradient(180deg,#4f3828,#33241a);border-color:#7a5528}
+/* Recessed wells: inputs, tracks, toggles */
+.field input[type=text],.field input[type=number],.field input[type=time],.field input[type=date],.field select,.numctl input,.num input,.numform input{
+  background:#140d09;border:1px solid #0b0705;border-bottom-color:rgba(214,170,98,.22);box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+.xpbar,.xpthin,.bar,.progress i,.pbar,.bossbar,.toggle input,.ob .steps i{background-color:#140d09;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(214,170,98,.12)}
+.progress i.on{background:var(--sc)}
+.toggle input{border-color:#0b0705}
+.toggle input::after{background:linear-gradient(180deg,#8a7660,#5c4b3a)}
+.toggle input:checked{background:radial-gradient(120% 140% at 35% 20%,#f2d48c,#c99a4c 55%,#8f6526);border-color:#3a250f}
+.toggle input:checked::after{background:linear-gradient(180deg,#4f3828,#2a1d15)}
+.seg{background:#140d09;border-color:#0b0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+.seg button[aria-pressed="true"]{background:linear-gradient(180deg,#5a4030,#3d2b1f);color:var(--gild);box-shadow:inset 0 0 0 1px #7a5528,0 1px 3px rgba(0,0,0,.5)}
+.presets button{background:linear-gradient(180deg,#4f3828,#33241a);border-color:#6b4a24;box-shadow:0 1px 0 #0d0805}
+.presets button[aria-pressed="true"]{border-color:var(--brass);color:var(--gild);box-shadow:inset 0 0 0 1px var(--brass),0 1px 0 #0d0805}
+.pick .check{border-color:#7a5528;background:#140d09}
+.pick button[aria-pressed="true"] .check{background:radial-gradient(circle at 35% 30%,#f2d48c,#b7883d);border-color:#3a250f;color:#2a1a0a}
+.chip{background:#1d140e;border-color:#6b4a24}
+.hr{background:linear-gradient(90deg,transparent,rgba(201,164,95,.45),transparent)}
+.wkdots i{border-color:#5a4030}
+.wkdots i.sel{box-shadow:0 0 0 2px #33241a,0 0 0 3.5px var(--gild)}
+/* Section titles get a brass flourish either side */
+.section-title{display:flex;align-items:center;gap:10px;color:var(--brass-2)}
+.section-title::before,.section-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(201,164,95,.6))}
+.section-title::after{background:linear-gradient(90deg,rgba(201,164,95,.6),transparent)}
+/* Wooden nav bar */
+.nav{background:var(--tex-oak),linear-gradient(180deg,#3a281c,#22170f);border-top:2px solid #6b4a24;box-shadow:0 -1px 0 #0d0805,0 -6px 16px rgba(0,0,0,.4);backdrop-filter:none}
+.nav button{color:#a8946f}
+.nav button[aria-current="page"]{color:var(--gild);text-shadow:0 0 10px rgba(255,200,110,.35)}
+.nav button[aria-current="page"] svg{filter:drop-shadow(0 0 6px rgba(255,200,110,.4))}
+/* Battle */
+.bpanel{background:var(--tex-oak),linear-gradient(180deg,#2e2016,#1c140f);border-top:2px solid #6b4a24}
+.actions button{background:var(--leather);border:1px solid #0f0906;box-shadow:inset 0 0 0 2px rgba(0,0,0,.2),inset 0 0 0 3px rgba(214,170,98,.2),0 3px 8px rgba(0,0,0,.4)}
+.actions button.attack{box-shadow:inset 0 0 0 2px rgba(0,0,0,.2),inset 0 0 0 3px rgba(231,140,80,.45),0 3px 8px rgba(0,0,0,.4)}
+.actions button.guard{box-shadow:inset 0 0 0 2px rgba(0,0,0,.2),inset 0 0 0 3px rgba(120,160,210,.4),0 3px 8px rgba(0,0,0,.4)}
+.actions button b{color:var(--gild)}
+.etag{background:rgba(26,17,11,.85);border-color:#6b4a24}
+.bhud .iconbtn{background:rgba(40,28,20,.8)}
+.stage{border-color:#6b4a24;box-shadow:inset 0 0 0 1px #0d0805}
+/* Tooltips and toasts on parchment */
+.btip{background:var(--leather);border-color:#7a5528}
+.btip::before{background:#41301f}
+.toast,.updatebar{background:radial-gradient(130% 120% at 30% 20%,#f3e6c6,#e2cc9c);color:#2d1f10;border:1px solid #8a6a3a;box-shadow:inset 0 0 18px rgba(120,80,30,.3),0 8px 24px rgba(0,0,0,.5)}
+.toast button,.updatebar b{background:#3d2b1f;color:var(--gild)}
+/* Shields: dark leather field */
+.shield .field{fill:#1d1410}
+/* Small shields: the stat letters take the icon's place so the streak number below never covers them. */
+.badgerow.sm .shield .ico{display:none}
+.badgerow.sm .shield .abbr{font-size:17px;transform:translateY(-12px)}

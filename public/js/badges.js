@@ -26,7 +26,8 @@ function shield(h, streak, tier, big) {
   return `<svg class="shield ${m}" viewBox="0 0 64 76" aria-hidden="true">
     <path class="rim" d="${SHIELD}"/>
     <path class="field" d="${SHIELD}" transform="translate(32 38) scale(.8) translate(-32 -38)"/>
-    <g class="ico" transform="translate(18 14) scale(1.17)">${ICON[h.id]}</g>
+    <g class="ico" transform="translate(21.5 11) scale(.875)">${ICON[h.id]}</g>
+    <text class="abbr" x="32" y="49.5" text-anchor="middle">${h.stat}</text>
   </svg>`;
 }
 
@@ -87,7 +88,7 @@ export function badgeRow(app, size = 'sm') {
   return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
     ${big ? `<div class="chain ${chain}" aria-hidden="true"></div>` : ''}
     <div class="badges" style="--n:${items.length}">${cells}</div>
-    ${all && big ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><span>Streak bonus +${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
+    ${all && big ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><i class="tail l"></i><i class="tail r"></i><span>Streak bonus +${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;
 }
 
