@@ -58,6 +58,7 @@ function draw() {
   const g = store.game;
   if (g.tutorialDone && !g.boss.s) setGame({ ...g, boss: { ...g.boss, s: tuneBoss(projectedStats(store.settings, app.result, t), g), setDay: t } });
   const V = VIEWS[app.view] || Today;
+  if (V !== HeroView) HeroView.closePicker();
   root.innerHTML = `<main class="screen" id="screen">${V.html(app)}</main>${navHtml()}`;
   V.bind?.(app, root.querySelector('#screen'));
   // Level-ups get their moment on the Quests tab, after the XP bars have animated.
