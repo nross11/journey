@@ -651,4 +651,8 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 
 /* No Full set: shields stand on their own, no chains */
 .badgerow.sm.loose .badges{gap:6px}
-.btn.danger{border-color:var(--bad);color:#f3c2b8}
+
+/* Start fresh: hold to erase, the fill charges in red */
+.btn.erase{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.btn.erase .fill{position:absolute;inset:0;background:linear-gradient(90deg,#7a2a20,var(--bad));transform-origin:left;transform:scaleX(var(--p,0));opacity:.85}
+.btn.erase .lbl{position:relative}

@@ -5,6 +5,7 @@ import { addDays, weekStart, todayStr, shortDate, yearOf } from './dates.js';
 import { esc, fmt, toast, statVar } from './ui.js';
 import * as Push from './push.js';
 import { signOut, startFresh } from './main.js';
+import { bindCardHold } from './today.js';
 
 // Target changes start next Monday, all at once, so a week never changes its targets halfway through.
 const effFrom = (s, id, ws) => addDays(ws, 7);
@@ -49,7 +50,7 @@ export function html(app) {
   out += `<section class="group"><h2>Account</h2>
     <p style="margin:0 0 10px">${isGuest() ? 'Using Journey without an account. Data stays on this device.' : `Signed in as ${esc(store.user.email || store.user.name || '')}.`}</p>
     ${isGuest() ? '' : `<p class="small muted" style="margin:0 0 10px">Sync: ${esc({ ok: 'up to date', offline: 'offline, will retry', error: 'last sync failed, will retry', idle: 'waiting', signedOut: 'signed out' }[store.syncState] || store.syncState)}</p>`}
-    <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button><button class="btn" id="fresh">Start fresh</button></div></section>
+    <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button><button class="btn erase" id="fresh" aria-label="Press and hold to erase everything and start fresh"><span class="fill" aria-hidden="true"></span><span class="lbl">Hold to start fresh</span></button></div></section>
     `;
   return out;
 }
@@ -90,13 +91,10 @@ function habitEditor(s, h, ws, next) {
 }
 
 export function bind(app, el) {
-  // Two taps: the first arms it, the second erases. No dialog.
+  // Press and hold to erase, like logging, but a longer hold since there's no undo.
   const fresh = el.querySelector('#fresh');
-  if (fresh) fresh.onclick = () => {
-    if (fresh.dataset.armed) return startFresh();
-    fresh.dataset.armed = '1'; fresh.textContent = 'Tap again to erase everything'; fresh.classList.add('danger');
-    setTimeout(() => { if (fresh.isConnected) { delete fresh.dataset.armed; fresh.textContent = 'Start fresh'; fresh.classList.remove('danger'); } }, 4000);
-  };
+  if (fresh) bindCardHold(fresh, () => startFresh(), 1500);
+
   const nm = el.querySelector('#heroname');
   if (nm) nm.onchange = () => { const v = nm.value.trim(); updateSettings(s => { s.look = { ...s.look, name: v }; }); if (!v) nm.value = heroName(store.settings); };
   const T = todayStr(), ws = weekStart(T);
