@@ -1,6 +1,7 @@
 // Journey app shell: boot, sign-in, navigation and shared app state.
 import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGuest, setGame } from './store.js';
 import { watchForUpdates } from './update.js';
+import { checkLevelUps } from './levelup.js';
 import { compute, trackedHabits, projectedStats } from './rules.js';
 import { todayStr, diffDays } from './dates.js';
 import { SLOTS, tuneBoss } from './combat.js';
@@ -59,6 +60,8 @@ function draw() {
   const V = VIEWS[app.view] || Today;
   root.innerHTML = `<main class="screen" id="screen">${V.html(app)}</main>${navHtml()}`;
   V.bind?.(app, root.querySelector('#screen'));
+  // Level-ups get their moment on the Quests tab, after the XP bars have animated.
+  if (V === Today) setTimeout(() => { if (app.view === 'today' && !app.battle) checkLevelUps(app, store.user?.id); }, 900);
   root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => app.go(b.dataset.nav));
 }
 

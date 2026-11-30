@@ -25,7 +25,7 @@ export function html(app) {
   const restNow = currentRest(s, T);
 
   // Character frame: the hero, level and streak badges. The date arrows sit below it because they only move the cards.
-  let out = `<section class="herostrip frame" id="herostrip">
+  let out = `<div class="framewrap" id="framewrap"><section class="herostrip frame" id="herostrip">
     <div class="portrait" id="portrait"></div>
     <div class="frame-info">
       <div class="hname">${esc(heroName(s))}</div>
@@ -33,7 +33,7 @@ export function html(app) {
       <div class="xpbar wk" role="img" aria-label="${weekXP} of ${weekGoal} XP this week"><i style="width:${Math.round(weekFrac * 100)}%"></i><span class="tnum">${weekXP} / ${weekGoal} XP this week</span></div>
       ${badgeRow(app, 'sm')}
     </div>
-  </section>
+  </section></div>
   <div class="dayhead">
     <button class="iconbtn" data-day="-1" aria-label="Previous day">${icon('left')}</button>
     <div class="title"><b>${esc(prettyDay(D, T))}</b><small>${D === T ? esc(shortDate(D)) : `<button class="linkbtn" data-day="today">Back to today</button>`}</small></div>
@@ -219,6 +219,7 @@ export function bind(app, el) {
   else Stage.setHero(app.look(), app.gear());
   animateXP(app, el);
   bindBadges(el);
+  pinFrame(el);
 
   el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
     const d = b.dataset.day;
@@ -271,4 +272,21 @@ function openNum(app, D, id) {
     if (n != null && !Number.isFinite(n)) return;
     save(n);
   };
+}
+
+// The character frame stays at the top of the screen as a compact strip once you scroll past it.
+// Its wrapper keeps the full height in the page, so nothing jumps when it pins.
+let onScroll = null;
+function pinFrame(el) {
+  const wrap = el.querySelector('#framewrap'), frame = el.querySelector('#herostrip');
+  if (!wrap || !frame) return;
+  if (onScroll) window.removeEventListener('scroll', onScroll);
+  wrap.style.height = '';
+  wrap.style.height = frame.offsetHeight + 'px';
+  onScroll = () => {
+    if (!wrap.isConnected) { window.removeEventListener('scroll', onScroll); onScroll = null; return; }
+    frame.classList.toggle('pinned', wrap.getBoundingClientRect().bottom < 70);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 }

@@ -46,7 +46,7 @@ export function badgeRow(app, size = 'sm') {
   if (!hs.length) return '';
   const big = size === 'lg';
   const items = hs.map(h => {
-    const H = W.habits[h.id], streak = r.streak[h.id] || 0, tier = tierOf(streak);
+    const H = W.habits[h.id], streak = H.streakShown ?? r.streak[h.id] ?? 0, tier = tierOf(streak); // counts this week once its target is hit
     return { h, H, streak, tier, pct: Math.round((streakMult(streak) - 1) * 100) };
   });
   const chain = METALS[Math.min(...items.map(i => i.tier))];
