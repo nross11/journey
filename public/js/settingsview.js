@@ -69,7 +69,7 @@ function habitEditor(s, h, ws, next) {
   const id = h.id, eff = effFrom(s, id, ws);
   const cur = paramsAt(s, id, ws), nx = paramsAt(s, id, eff), kc = kindAt(s, id, ws), kn = kindAt(s, id, eff);
   const adv = kn !== 'days';
-  let out = id in ADVANCED ? `<label class="toggle sub"><span>Advanced</span><input type="checkbox" data-adv="${id}" ${adv ? 'checked' : ''}></label>` : '';
+  let out = id in ADVANCED ? `<div class="seg modeseg" role="group" aria-label="How to track"><button type="button" data-mode="${id}" data-adv="0" aria-pressed="${!adv}">Daily check</button><button type="button" data-mode="${id}" data-adv="1" aria-pressed="${adv}">Track the number</button></div>` : '';
   if (kn === 'steps') out += stepper(id, 'goal', nx.goal, 'Daily step goal (weekly average)');
   else if (kn === 'drinks') out += stepper(id, 'budget', nx.budget, 'Weekly drink budget');
   else if (kn === 'cal') out += `<div class="field"><label for="calmax">Daily calorie maximum</label><input type="number" inputmode="numeric" id="calmax" value="${nx.max}"></div>`;
@@ -105,7 +105,7 @@ export function bind(app, el) {
     if (v !== cur) updateSettings(s => setParams(s, id, eff, { [key]: v }));
   });
   const setNext = (id, p) => updateSettings(s => setParams(s, id, effFrom(s, id, ws), p));
-  el.querySelectorAll('[data-adv]').forEach(i => i.onchange = () => { const id = i.dataset.adv; setNext(id, { mode: i.checked ? ADVANCED[id] : BASIC[id] }); });
+  el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { const id = b.dataset.mode; setNext(id, { mode: b.dataset.adv === '1' ? ADVANCED[id] : BASIC[id] }); });
   el.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => setNext(b.dataset.for, { rule: b.dataset.rule }));
   el.querySelectorAll('[data-customrule]').forEach(i => i.onchange = () => { const v = i.value.trim(); if (v) setNext(i.dataset.customrule, { rule: v }); });
   const cm = el.querySelector('#calmax');

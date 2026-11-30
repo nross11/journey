@@ -1,4 +1,4 @@
-// Onboarding: pick habits -> weekly targets (basic by default, Advanced per habit) -> meet your hero (random look) -> first win.
+// Onboarding: pick habits -> weekly targets (daily check by default, or track the number per habit) -> meet your hero (random look) -> first win.
 import { store, updateSettings } from './store.js';
 import { HABITS, HABIT, START, RULES, ADVANCED, BASIC, setTracked, setParams } from './rules.js';
 import { weekStart, todayStr } from './dates.js';
@@ -51,7 +51,7 @@ function draw(app, root) {
   });
   const dnow = root.querySelector('#dnow');
   if (dnow) dnow.onchange = () => { st.drinksNow = dnow.value; const n = Math.round(Number(dnow.value)); if (n >= 0 && dnow.value !== '') { st.p.drinking.budget = suggestBudget(n); rerender(); } };
-  root.querySelectorAll('[data-adv]').forEach(i => i.onchange = () => { st.adv[i.dataset.adv] = i.checked; rerender(); });
+  root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.adv[b.dataset.mode] = b.dataset.adv === '1'; rerender(); });
   root.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => { st.p[b.dataset.for].rule = b.dataset.rule; rerender(); });
   root.querySelectorAll('[data-crule]').forEach(i => i.oninput = () => { if (i.value.trim()) st.p[i.dataset.crule].rule = i.value.trim(); });
   const cm = root.querySelector('#cmax'); if (cm) cm.oninput = () => { const v = Math.round(Number(cm.value)); if (v > 0) st.p.eating.max = v; };
@@ -62,10 +62,11 @@ function draw(app, root) {
   };
 }
 
-// One habit's targets. Steps, drinking and eating have a basic setup and an Advanced one.
+// One habit's targets. Steps, drinking and eating can be a daily check or track the number.
 function targetGroup(id) {
   const h = HABIT[id], p = st.p[id], adv = !!st.adv[id], canAdv = id in ADVANCED;
-  let out = `<div class="group" style="${statVar(h.stat)}"><div class="grouphead"><h2>${esc(h.name)}</h2>${canAdv ? `<label class="toggle advtoggle"><span>Advanced</span><input type="checkbox" data-adv="${id}" ${adv ? 'checked' : ''}></label>` : ''}</div>`;
+  let out = `<div class="group" style="${statVar(h.stat)}"><div class="grouphead"><h2>${esc(h.name)}</h2></div>`;
+  if (canAdv) out += `<div class="seg modeseg" role="group" aria-label="How to track"><button type="button" data-mode="${id}" data-adv="0" aria-pressed="${!adv}">Daily check</button><button type="button" data-mode="${id}" data-adv="1" aria-pressed="${adv}">Track the number</button></div>`;
   if (id === 'steps') {
     out += stepperHtml(id, 'goal', p.goal, adv ? 'Daily step goal (weekly average)' : 'Daily step goal');
     if (!adv) out += stepperHtml(id, 'days', p.days, 'Days a week');

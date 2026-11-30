@@ -60,7 +60,7 @@ function pendingNote(h, ws, T) {
   const a = paramsAt(s, h.id, ws), b = paramsAt(s, h.id, next);
   const ka = kindAt(s, h.id, ws), kb = kindAt(s, h.id, next);
   const parts = [];
-  if (ka !== kb) parts.push(kb === 'days' ? 'basic' : 'advanced');
+  if (ka !== kb) parts.push(kb === 'days' ? 'daily check' : 'track the number');
   if (kb === 'days' && b.rule && a.rule !== b.rule) parts.push(`rule: ${b.rule}`);
   if (kb === 'days' && h.id === 'steps' && a.goal !== b.goal) parts.push(`${fmt(b.goal)} steps`);
   if (targetText(ka, a) !== targetText(kb, b)) parts.push(targetText(kb, b));
@@ -116,7 +116,7 @@ function card(app, h, H, D, T, ws, rest) {
   const restNote = rest ? ' · rest day, no XP' : '';
   let sub = '', ctl = '', week = '', prog = '', done = false;
 
-  // Every card is held to log. Day habits log straight away; number habits (advanced modes) charge, then ask for the number.
+  // Every card is held to log. Day habits log straight away; number habits (track-the-number modes) charge, then ask for the number.
   let holdCard = false, numHold = false;
   if (k === 'days') {
     sub = p.rule ? esc(p.rule) : h.id === 'steps' ? `Goal ${fmt(p.goal)} steps` : '';
