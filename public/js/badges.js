@@ -76,7 +76,7 @@ export function badgeRow(app, size = 'sm') {
   return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
     ${big ? `<div class="chain ${chain}" aria-hidden="true"></div>` : ''}
     <div class="badges" style="--n:${items.length}">${cells}</div>
-    ${all ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
+    ${all && big ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;
 }
 
