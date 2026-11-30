@@ -5,9 +5,8 @@ import { weekStart, todayStr } from './dates.js';
 import { esc, fmt, icon, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 
-const st = { step: 0, picks: new Set(), p: structuredClone(START), adv: {}, drinksNow: '' };
+const st = { step: 0, picks: new Set(), p: structuredClone(START), adv: {} };
 
-const suggestBudget = n => (n > 0 ? Math.max(0, n - Math.max(1, Math.round(n * 0.15))) : START.drinking.budget);
 
 function steps() { return ['habits', 'targets', 'hero']; }
 
@@ -49,8 +48,6 @@ function draw(app, root) {
     const [inc, min, max] = key === 'goal' ? [500, 1000, 40000] : key === 'budget' ? [1, 0, 70] : [1, 1, 7];
     st.p[id][key] = Math.max(min, Math.min(max, st.p[id][key] + d * inc)); rerender();
   });
-  const dnow = root.querySelector('#dnow');
-  if (dnow) dnow.onchange = () => { st.drinksNow = dnow.value; const n = Math.round(Number(dnow.value)); if (n >= 0 && dnow.value !== '') { st.p.drinking.budget = suggestBudget(n); rerender(); } };
   root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.adv[b.dataset.mode] = b.dataset.adv === '1'; rerender(); });
   root.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => { st.p[b.dataset.for].rule = b.dataset.rule; rerender(); });
   root.querySelectorAll('[data-crule]').forEach(i => i.oninput = () => { if (i.value.trim()) st.p[i.dataset.crule].rule = i.value.trim(); });
@@ -71,8 +68,7 @@ function targetGroup(id) {
     out += stepperHtml(id, 'goal', p.goal, adv ? 'Daily step goal (weekly average)' : 'Daily step goal');
     if (!adv) out += stepperHtml(id, 'days', p.days, 'Days a week');
   } else if (id === 'drinking' && adv) {
-    out += `<div class="field"><label for="dnow">Drinks in a typical week now</label><input type="number" inputmode="numeric" min="0" id="dnow" value="${esc(st.drinksNow)}" placeholder="e.g. 10"></div>
-      ${stepperHtml('drinking', 'budget', p.budget, 'Weekly drink budget')}`;
+    out += stepperHtml('drinking', 'budget', p.budget, 'Weekly drink budget');
   } else if (id === 'eating' && adv) {
     out += `<div class="field"><label for="cmax">Daily calorie maximum</label><input type="number" inputmode="numeric" id="cmax" value="${p.max}"></div>`;
   } else if (RULES[id]) {
@@ -97,7 +93,6 @@ function finish(app) {
       setTracked(s, id, true, ws);
       const p = { ...st.p[id] };
       if (id in ADVANCED) p.mode = st.adv[id] ? ADVANCED[id] : BASIC[id];
-      if (id === 'drinking' && st.drinksNow !== '') s.habits.drinking.baseline = Number(st.drinksNow);
       setParams(s, id, ws, p);
     }
     s.onboarded = true;

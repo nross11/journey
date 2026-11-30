@@ -31,6 +31,7 @@ export const START = {
   exercise: { days: 3 },
   steps: { mode: 'goal', goal: 7000, days: 5 },
   reading: { days: 3 },
+  // Budget 7 a week: under the NIAAA heavy-drinking line for everyone (8+ a week for women, 15+ for men).
   drinking: { mode: 'rule', rule: 'No alcohol', days: 6, budget: 7 },
   eating: { mode: 'rule', rule: 'No sugary snacks', days: 5, max: 2200 },
 };
