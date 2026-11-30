@@ -20,7 +20,7 @@ export function html(app) {
     <h2>${esc(bossName(g.boss.loop))}</h2>
     ${pct == null ? '' : `<div class="boss"><span>Your odds</span><b>${word}</b></div>
     <div class="bossbar" aria-hidden="true"><div class="odds" style="width:${Math.max(2, pct)}%"></div></div>
-    <p class="small muted" style="margin:8px 0 0">Complete your daily quests to raise your odds.</p>`}
+    <p class="small muted" style="margin:8px 0 0">Complete quests to improve your chances.</p>`}
     <button class="btn primary big wide" data-run="run">Start a run</button>
   </section>`;
   return out;
