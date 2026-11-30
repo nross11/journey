@@ -87,13 +87,15 @@ export function badgeRow(app, size = 'sm') {
   });
   // Small row: shields sit close, left-aligned, with a chain drooping between each pair.
   const link = `<svg class="link ${chain}" viewBox="0 0 22 20" aria-hidden="true"><path class="ln-back" d="M0 3Q11 27 22 3"/><path class="ln" d="M0 3Q11 27 22 3"/></svg>`;
-  const cells = big ? cellList.join('') : cellList.join(link);
-  if (!big) return `<div class="badgerow sm">${DEFS}<div class="badges" style="--n:${items.length}">${cells}</div></div>`;
+  // The chains and the banner only appear while you hold a Full set bonus: a reward you see on a streak.
+  const cells = big || !all ? cellList.join('') : cellList.join(link);
+  if (!big) return `<div class="badgerow sm${all ? '' : ' loose'}">${DEFS}<div class="badges" style="--n:${items.length}">${cells}</div></div>`;
+  if (!all) return `<div class="badgerow lg">${DEFS}<div class="badges" style="--n:${items.length}">${cells}</div></div>`;
   // Journal: the shields hang from a cloth banner that carries the full-set streak (weeks in a row with every target hit).
   const fb = all ? Math.round(T.allOnTrackBonus * 100) : 0, wk = `${fullSet} ${fullSet === 1 ? 'wk' : 'wks'}`;
   const btip = `<b>Full set</b><span>${wk} in a row with every target hit</span><span>${fb ? `+${fb}% XP on everything` : `+${Math.round(T.allOnTrackBonus * 100)}% XP on everything once every target is hit`}</span>`;
   return `<div class="badgerow lg hang">${DEFS}
-    <div class="ribbon${all ? '' : ' dim'}${ribbonSeen(ws) ? ' still' : ''}" role="button" tabindex="0" data-btip="${esc(btip)}" aria-label="Full set: ${wk}, +${fb}% XP"><i class="tail l"></i><i class="tail r"></i><span>Full set · ${wk} · +${fb}% XP</span></div>
+    <div class="ribbon${ribbonSeen(ws) ? ' still' : ''}" role="button" tabindex="0" data-btip="${esc(btip)}" aria-label="Full set: ${wk}, +${fb}% XP"><i class="tail l"></i><i class="tail r"></i><span>Full set · ${wk} · +${fb}% XP</span></div>
     <div class="badges" style="--n:${items.length}">${cells}</div>
   </div>`;
 }
