@@ -18,9 +18,9 @@ export function html(app) {
   const word = pct == null ? '' : pct >= 60 ? 'Good odds' : pct >= 35 ? 'A fair chance' : pct >= 10 ? 'Long odds' : 'Not yet';
   out += `<section class="runcard">
     <h2>${esc(bossName(g.boss.loop))}</h2>
-    ${pct == null ? '' : `<div class="boss"><span>Your odds</span><b>${word}</b></div>
-    <div class="bossbar" aria-hidden="true"><div class="odds" style="width:${Math.max(2, pct)}%"></div></div>
-    <p class="small muted" style="margin:8px 0 0">Complete quests to improve your chances.</p>`}
+    ${pct == null ? '' : `<div class="oddsplate"><span>Your odds</span><b>${word}</b></div>
+    <div class="gauge" aria-hidden="true"><div class="well"><i style="width:${Math.max(2, pct)}%"></i></div><div class="ticks">${'<u></u>'.repeat(6)}</div></div>
+    <p class="oddshint">Complete quests to improve your chances.</p>`}
     <button class="btn primary big wide" data-run="run">Start a run</button>
   </section>`;
   return out;
