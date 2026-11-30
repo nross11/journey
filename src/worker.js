@@ -76,6 +76,16 @@ async function route(req, env, url) {
   if (!user) return err(401, 'signed_out');
 
   if (p === '/api/me' && m === 'GET') return json({ user });
+  // Start fresh: erase this account's logs, setup and game. The reset time tells every device to drop its local copy.
+  if (p === '/api/reset' && m === 'POST') {
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM logs WHERE user_id = ?').bind(user.id),
+      env.DB.prepare("DELETE FROM docs WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("INSERT INTO docs (user_id, key, value, updated_at, synced_at) VALUES (?, 'reset', '{}', ?, ?)").bind(user.id, now, now),
+    ]);
+    return json({ ok: true, resetAt: now });
+  }
   if (p === '/api/sync' && m === 'POST') return sync(req, env, user);
   if (p === '/api/push/subscribe' && m === 'POST') {
     const { subscription, prefs } = await req.json();

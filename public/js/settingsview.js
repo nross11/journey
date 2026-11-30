@@ -49,7 +49,7 @@ export function html(app) {
   out += `<section class="group"><h2>Account</h2>
     <p style="margin:0 0 10px">${isGuest() ? 'Using Journey without an account. Data stays on this device.' : `Signed in as ${esc(store.user.email || store.user.name || '')}.`}</p>
     ${isGuest() ? '' : `<p class="small muted" style="margin:0 0 10px">Sync: ${esc({ ok: 'up to date', offline: 'offline, will retry', error: 'last sync failed, will retry', idle: 'waiting', signedOut: 'signed out' }[store.syncState] || store.syncState)}</p>`}
-    <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button>${app.config.preview ? '<button class="btn" id="fresh">Start fresh</button>' : ''}</div></section>
+    <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button><button class="btn" id="fresh">Start fresh</button></div></section>
     `;
   return out;
 }
@@ -90,7 +90,13 @@ function habitEditor(s, h, ws, next) {
 }
 
 export function bind(app, el) {
-  el.querySelector('#fresh')?.addEventListener('click', () => startFresh());
+  // Two taps: the first arms it, the second erases. No dialog.
+  const fresh = el.querySelector('#fresh');
+  if (fresh) fresh.onclick = () => {
+    if (fresh.dataset.armed) return startFresh();
+    fresh.dataset.armed = '1'; fresh.textContent = 'Tap again to erase everything'; fresh.classList.add('danger');
+    setTimeout(() => { if (fresh.isConnected) { delete fresh.dataset.armed; fresh.textContent = 'Start fresh'; fresh.classList.remove('danger'); } }, 4000);
+  };
   const nm = el.querySelector('#heroname');
   if (nm) nm.onchange = () => { const v = nm.value.trim(); updateSettings(s => { s.look = { ...s.look, name: v }; }); if (!v) nm.value = heroName(store.settings); };
   const T = todayStr(), ws = weekStart(T);

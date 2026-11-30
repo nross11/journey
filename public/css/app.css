@@ -651,3 +651,4 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 
 /* No Full set: shields stand on their own, no chains */
 .badgerow.sm.loose .badges{gap:6px}
+.btn.danger{border-color:var(--bad);color:#f3c2b8}
