@@ -40,6 +40,7 @@ export function load(user) {
   store.dirtySettings = !!raw?.dirtySettings;
   store.dirtyGame = !!raw?.dirtyGame;
   store.lastSync = raw?.lastSync || 0;
+  store.resetAt = raw?.resetAt || 0;
 }
 
 // First sign-in on a device that was used without an account: carry the device-only data into the account.
@@ -67,7 +68,7 @@ export function persist() {
   try {
     localStorage.setItem(keyFor(store.user.id), JSON.stringify({
       settings: store.settings, logs: store.logs, game: store.game,
-      dirtyLogs: [...store.dirtyLogs], dirtySettings: store.dirtySettings, dirtyGame: store.dirtyGame, lastSync: store.lastSync,
+      dirtyLogs: [...store.dirtyLogs], dirtySettings: store.dirtySettings, dirtyGame: store.dirtyGame, lastSync: store.lastSync, resetAt: store.resetAt || 0,
     }));
   } catch { /* storage full or blocked: the server copy still syncs */ }
 }
@@ -130,12 +131,19 @@ export async function sync() {
   try {
     const res = await api('/api/sync', {
       body: {
-        since: store.lastSync,
+        since: store.lastSync, resetAt: store.resetAt || 0,
         logs: sentLogs,
         settings: sentSettings != null ? { value: store.settings, updatedAt: sentSettings } : null,
         game: sentGame != null ? { value: store.game, updatedAt: sentGame } : null,
       },
     });
+    // The account was wiped on the server since this device last synced: drop the local copy and start over.
+    if ((res.resetAt || 0) > (store.resetAt || 0)) {
+      store.settings = newSettings(todayStr()); store.logs = {}; store.game = migrateGame(null);
+      store.dirtyLogs = new Set(); store.dirtySettings = false; store.dirtyGame = false;
+      store.lastSync = 0; store.resetAt = res.resetAt; store.syncState = 'ok';
+      persist(); store.syncing = false; location.reload(); return;
+    }
     // Clear what we sent, unless it changed again while the request was out.
     for (const r of sentLogs) { const k = `${r.day}|${r.habit}`; if (store.logs[k]?.updatedAt === r.updatedAt) store.dirtyLogs.delete(k); }
     if (sentSettings != null && store.settings.updatedAt === sentSettings) store.dirtySettings = false;

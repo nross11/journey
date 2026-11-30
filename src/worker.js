@@ -112,6 +112,10 @@ async function sync(req, env, user) {
   const body = await req.json();
   const now = Date.now();
   const since = Math.max(0, Number(body.since) || 0);
+  // A reset (account wiped on the server) wins over a device's older local copy: ignore its uploads and tell it to wipe.
+  const resetRow = await env.DB.prepare("SELECT updated_at FROM docs WHERE user_id = ? AND key = 'reset'").bind(user.id).first();
+  const resetAt = resetRow?.updated_at || 0;
+  if (resetAt > (Number(body.resetAt) || 0)) return json({ now, resetAt, logs: [] });
   const stmts = [];
   const logs = Array.isArray(body.logs) ? body.logs.slice(0, 5000) : [];
   for (const r of logs) {
@@ -136,8 +140,8 @@ async function sync(req, env, user) {
 
   const from = Math.max(0, since - 5000); // small overlap; the client merge is idempotent
   const rows = await env.DB.prepare('SELECT day, habit, value, deleted, updated_at FROM logs WHERE user_id = ? AND synced_at > ?').bind(user.id, from).all();
-  const docs = await env.DB.prepare('SELECT key, value, updated_at FROM docs WHERE user_id = ? AND synced_at > ?').bind(user.id, from).all();
-  const out = { now, logs: rows.results.map(r => ({ day: r.day, habit: r.habit, value: r.value, deleted: r.deleted, updatedAt: r.updated_at })) };
+  const docs = await env.DB.prepare("SELECT key, value, updated_at FROM docs WHERE user_id = ? AND synced_at > ? AND key != 'reset'").bind(user.id, from).all();
+  const out = { now, resetAt, logs: rows.results.map(r => ({ day: r.day, habit: r.habit, value: r.value, deleted: r.deleted, updatedAt: r.updated_at })) };
   for (const d of docs.results) out[d.key] = { value: JSON.parse(d.value), updatedAt: d.updated_at };
   return json(out);
 }
