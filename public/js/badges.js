@@ -40,6 +40,15 @@ function progress(h, H) {
   return [`${H.total}/${p.budget}`, 'drinks'];
 }
 
+// The ribbon unfurls once per week (the first time it appears), not on every re-render.
+const ribbonWeeks = new Set();
+function ribbonSeen(ws) {
+  if (ribbonWeeks.has(ws)) return true;
+  ribbonWeeks.add(ws);
+  try { if (sessionStorage.getItem('journey:ribbon') === ws) return true; sessionStorage.setItem('journey:ribbon', ws); } catch { /* fine */ }
+  return false;
+}
+
 export function badgeRow(app, size = 'sm') {
   const r = app.result, s = store.settings, T0 = todayStr(), ws = weekStart(T0), W = r.week[ws];
   const hs = HABITS.filter(h => isActive(s, h.id, ws) && W?.habits[h.id]);
@@ -66,7 +75,7 @@ export function badgeRow(app, size = 'sm') {
   return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
     ${big ? `<div class="chain ${chain}" aria-hidden="true"></div>` : ''}
     <div class="badges" style="--n:${items.length}">${cells}</div>
-    ${all ? `<div class="ribbon"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
+    ${all ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;
 }
 

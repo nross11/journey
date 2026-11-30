@@ -354,7 +354,9 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .ribbon{position:relative;margin:8px auto 0;width:max-content;max-width:100%;padding:4px 22px;font:700 13px/1.2 var(--display);letter-spacing:.06em;color:#ffe6a6;
   background:linear-gradient(180deg,#a63a3a,#6e2028);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%);
   transform-origin:center;animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both;text-shadow:0 1px 2px rgba(0,0,0,.5)}
-.badgerow.sm .ribbon{font-size:11px;padding:2px 16px;margin-top:6px}
+.badgerow.sm{width:max-content;max-width:100%}
+.badgerow.sm .ribbon{font-size:11px;padding:2px 16px;margin-top:6px;width:auto;text-align:center}
+.ribbon.still{animation:none}
 @keyframes unfurl{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
 
 /* ---------- Quests character frame ---------- */
