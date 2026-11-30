@@ -6,24 +6,41 @@ import { addDays, diffDays, weekStart, weekDays, yearOf } from './dates.js';
 
 export const HABITS = [
   { id: 'exercise', stat: 'STR', name: 'Exercise', short: 'Exercise', kind: 'days', hint: 'Any workout: lifting, cardio, sport, yoga, pilates…' },
-  { id: 'steps', stat: 'AGI', name: 'Steps', short: 'Steps', kind: 'steps', hint: 'Enter your step count each day.' },
+  { id: 'steps', stat: 'AGI', name: 'Steps', short: 'Steps', kind: 'steps', hint: 'Hit a daily step goal.' },
   { id: 'reading', stat: 'INT', name: 'Reading', short: 'Reading', kind: 'days', hint: 'A reading session. You decide what counts.' },
-  { id: 'drinking', stat: 'SPI', name: 'Drinking less', short: 'Drinks', kind: 'drinks', hint: 'Count drinks against a weekly budget.' },
-  { id: 'eating', stat: 'STA', name: 'Healthy eating', short: 'Eating', kind: 'eating', hint: 'Keep a daily rule, or stay under a calorie maximum.' },
+  { id: 'drinking', stat: 'SPI', name: 'Healthy drinking', short: 'Drinking', kind: 'drinks', hint: 'Keep a daily drinking rule: no alcohol, a water goal, no soda…' },
+  { id: 'eating', stat: 'STA', name: 'Healthy eating', short: 'Eating', kind: 'eating', hint: 'Keep a daily eating rule.' },
 ];
 export const HABIT = Object.fromEntries(HABITS.map(h => [h.id, h]));
 export const STATS = ['STR', 'AGI', 'INT', 'SPI', 'STA'];
 export const STAT_NAME = { STR: 'Strength', AGI: 'Agility', INT: 'Intellect', SPI: 'Spirit', STA: 'Stamina' };
 export const STAT_HABIT = Object.fromEntries(HABITS.map(h => [h.stat, h.id]));
 
+// Steps, drinking and eating each have a basic mode (a day counts if you hit the goal or kept the rule; target is days a week)
+// and an advanced mode (enter a number: step count with a weekly average, drinks against a weekly budget, calories under a maximum).
+// Settings saved before basic modes existed have no `mode` for steps/drinking, so they stay advanced (Nick's own setup).
 export const DEFAULTS = {
   exercise: { days: 3 },
-  steps: { goal: 7000 },
+  steps: { goal: 7000, days: 5 },
   reading: { days: 3 },
-  drinking: { budget: 7 },
+  drinking: { budget: 7, rule: 'No alcohol', days: 6 },
   eating: { mode: 'rule', rule: 'No sugary snacks', days: 5, max: 2200 },
 };
+// What a new habit starts with (setup, or switching a habit on in Settings): the basic mode.
+export const START = {
+  exercise: { days: 3 },
+  steps: { mode: 'goal', goal: 7000, days: 5 },
+  reading: { days: 3 },
+  // Budget 7 a week: under the NIAAA heavy-drinking line for everyone (8+ a week for women, 15+ for men).
+  drinking: { mode: 'rule', rule: 'No alcohol', days: 6, budget: 7 },
+  eating: { mode: 'rule', rule: 'No sugary snacks', days: 5, max: 2200 },
+};
+export const ADVANCED = { steps: 'count', drinking: 'budget', eating: 'cal' };
+export const BASIC = { steps: 'goal', drinking: 'rule', eating: 'rule' };
 export const EATING_RULES = ['No sugary snacks', 'Vegetables with every meal', 'Cook at home', 'No fast food', 'No eating after 8 PM'];
+export const DRINK_RULES = ['No alcohol', 'One drink max', 'Hit my water goal', 'No soda'];
+export const RULES = { eating: EATING_RULES, drinking: DRINK_RULES };
+export const isAdvanced = p => p.mode === 'count' || p.mode === 'budget' || p.mode === 'cal';
 
 // ---- tuning (all GUESSES) ----
 export const T = {
@@ -33,6 +50,7 @@ export const T = {
   calWeeklyBonus: 50,
   drinkWeeklyXP: 60,
   streakStep: 0.10, streakCap: 0.50,
+  allOnTrackBonus: 0.10, // full set: a finished week with every target hit earns +10% on all of that week's XP
   avgMinLoggedDays: 4, // steps/calorie weekly average needs at least this many logged days
   restWeekMinDays: 4, // a week with this many rest days counts as a rest week
   freezeWeeksPerYear: 4,
@@ -55,6 +73,13 @@ export function levelInfo(xp) {
   const need = L < T.levelCap ? levelCost(L) : 0;
   return { level: L, into: Math.floor(into), need, frac: need ? into / need : 1 };
 }
+
+// ---- hero name ----
+// Heroes without a chosen name (older setups) get one picked from their look seed, so it stays the same.
+export const HERO_NAMES = ['Aldric', 'Brenna', 'Corin', 'Dara', 'Edda', 'Fenn', 'Garrick', 'Hale', 'Isolde', 'Jory', 'Kestrel', 'Liora',
+  'Maren', 'Nell', 'Orrin', 'Rowan', 'Sable', 'Tamsin', 'Ulric', 'Vesna', 'Wren', 'Yara', 'Bram', 'Ilse'];
+export const heroName = s => (s?.look?.name || '').trim() || HERO_NAMES[Math.abs(s?.look?.seed || 0) % HERO_NAMES.length];
+export const NAME_MAX = 24;
 
 // ---- settings helpers ----
 export function newSettings(today) {
@@ -83,10 +108,16 @@ export function paramsAt(settings, id, ws) {
 
 // Kind for a habit in a given week ('days' | 'steps' | 'drinks' | 'cal').
 export function kindAt(settings, id, ws) {
-  const k = HABIT[id].kind;
-  if (k !== 'eating') return k;
-  return paramsAt(settings, id, ws).mode === 'cal' ? 'cal' : 'days';
+  const k = HABIT[id].kind, mode = paramsAt(settings, id, ws).mode;
+  if (k === 'eating') return mode === 'cal' ? 'cal' : 'days';
+  if (k === 'steps') return mode === 'goal' ? 'days' : 'steps';
+  if (k === 'drinks') return mode === 'rule' ? 'days' : 'drinks';
+  return k;
 }
+export const modeOf = (settings, id, ws) => {
+  const k = kindAt(settings, id, ws);
+  return k === 'days' ? (BASIC[id] || 'days') : ADVANCED[id];
+};
 
 // Set new params for a habit. `from` is a week start. Same-week entries are replaced.
 export function setParams(settings, id, from, params) {
@@ -104,7 +135,7 @@ export function setTracked(settings, id, on, ws) {
   if (on && !open) {
     const same = h.active.find(r => r.to === ws); // re-enabled in the same week
     if (same) same.to = null; else h.active.push({ from: ws, to: null });
-    if (!h.hist.length) h.hist.push({ ...DEFAULTS[id], from: ws });
+    if (!h.hist.length) h.hist.push({ ...START[id], from: ws });
   } else if (!on && open) {
     if (open.from >= ws) h.active = h.active.filter(r => r !== open); else open.to = ws;
   }
@@ -179,7 +210,7 @@ export function compute(settings, logs, today) {
 
     for (const day of days) {
       const rest = isRestDay(settings, day);
-      for (const h of active) { if (lastActive[h.id] == null) lastActive[h.id] = ws; if (rest || h.kind === 'drinks') lastActive[h.id] = day; }
+      for (const h of active) { if (lastActive[h.id] == null) lastActive[h.id] = ws; if (rest || W.habits[h.id].kind === 'drinks') lastActive[h.id] = day; }
       let du = 0;
       for (const h of active) {
         const H = W.habits[h.id], v = idx[h.id][day];
@@ -230,6 +261,10 @@ export function compute(settings, logs, today) {
       }
       if (!(complete ? H.hit : H.hit || H.onTrack)) allHit = false;
     }
+    if (complete && allHit && !restWeek) {
+      W.allBonus = 0;
+      for (const h of active) { const H = W.habits[h.id], g = H.xp * T.allOnTrackBonus; add(h.stat, g); H.xp += g; W.allBonus += g; }
+    }
 
     if (complete) {
       const yr = yearOf(ws);
@@ -252,6 +287,8 @@ export function compute(settings, logs, today) {
         H.streakShown = (streak[h.id] || 0) + (H.kind === 'days' && H.hit ? 1 : 0);
       }
       W.perfectSoFar = allHit;
+      // Full-set streak as shown: finished full-set weeks in a row, plus this week once every target is already hit.
+      W.fullSetShown = perfect + (active.length && active.every(h => W.habits[h.id].hit) ? 1 : 0);
     }
     W.levels = Object.fromEntries(STATS.map(s => [s, levelInfo(xp[s]).level]));
     weeks.push(W);
@@ -290,7 +327,7 @@ export function remainingToday(settings, logs, today) {
   const idx = indexLogs(logs), ws = weekStart(today);
   const out = [];
   for (const h of HABITS) {
-    if (!isActive(settings, h.id, ws) || h.kind === 'drinks') continue;
+    if (!isActive(settings, h.id, ws) || kindAt(settings, h.id, ws) === 'drinks') continue;
     if (idx[h.id][today] != null) continue;
     const kind = kindAt(settings, h.id, ws), p = paramsAt(settings, h.id, ws);
     if (kind === 'days') {

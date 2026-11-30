@@ -25,6 +25,7 @@ test('reminder text lists what is left, and nothing when done', async () => {
   const s = newSettings(W);
   for (const id of ['exercise', 'reading', 'drinking']) setTracked(s, id, true, W);
   setParams(s, 'exercise', W, { days: 3 });
+  setParams(s, 'drinking', W, { mode: 'budget' });
   const prefs = { on: true, streak: false };
   const logs = {};
   let lines = await reminderFor(s, logs, prefs, { day: W });

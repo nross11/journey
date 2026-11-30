@@ -1,8 +1,8 @@
 // Journey service worker: offline app shell + reminder notifications.
-const CACHE = 'journey-v1';
+const CACHE = 'journey-v6';
 const SHELL = ['/', '/index.html', '/css/app.css', '/vendor/three.min.js', '/manifest.webmanifest', '/icons/icon-192.png',
   '/js/main.js', '/js/store.js', '/js/rules.js', '/js/dates.js', '/js/combat.js', '/js/ui.js', '/js/voxel.js', '/js/today.js',
-  '/js/week.js', '/js/history.js', '/js/heroview.js', '/js/settingsview.js', '/js/onboarding.js', '/js/battle.js', '/js/push.js'];
+  '/js/journal.js', '/js/badges.js', '/js/heroview.js', '/js/settingsview.js', '/js/onboarding.js', '/js/battle.js', '/js/battleview.js', '/js/push.js', '/js/update.js'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

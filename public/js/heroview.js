@@ -2,21 +2,45 @@
 import { store, setGame } from './store.js';
 import { STATS, STAT_NAME, STAT_HABIT, HABIT, T as RT, cumXP } from './rules.js';
 import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE } from './combat.js';
-import { esc, fmt, statVar, toast } from './ui.js';
+import { esc, fmt, statVar } from './ui.js';
 import * as Stage from './voxel.js';
+
+// Gear glyphs for the paper doll.
+const g24 = d => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
+const GEAR_ICON = {
+  head: g24('<path d="M4 13a8 8 0 0116 0v3h-3v-2h-2v5H9v-5H7v2H4z"/>'),
+  body: g24('<path d="M8 3l4 2 4-2 4 3-2 4-2-1v12H8V9L6 10 4 6z"/>'),
+  hands: g24('<path d="M7 21v-6L5 11c-.5-1 .8-2 1.6-1.2L8 11V4.5a1.2 1.2 0 012.4 0V10h.6V3.3a1.2 1.2 0 012.4 0V10h.6V4.3a1.2 1.2 0 012.4 0V11h.6V7a1.2 1.2 0 012.4 0v8l-2 6z"/>'),
+  feet: g24('<path d="M7 3h6v9l6 3c1 .5 1.5 1.3 1.5 2.3V20H7z"/><rect x="5.5" y="20" width="16" height="1.8" rx=".9"/>'),
+  weapon: g24('<path d="M12 1.5l1.6 2.2v11.3h-3.2V3.7z"/><path d="M7 15h10v2H7z"/><rect x="11" y="17" width="2" height="4"/><circle cx="12" cy="22" r="1.3"/>'),
+  none: g24('<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 17.5l11-11" stroke="currentColor" stroke-width="2"/>'),
+};
+const worn = (g, slot) => g.inventory.find(i => i.id === g.equipped[slot]);
+const bagOf = g => g.inventory.filter(i => !Object.values(g.equipped).includes(i.id));
+
+function socket(slot, g) {
+  const it = worn(g, slot);
+  return `<button class="sock ${it ? 'full' : 'empty'}" data-slot="${slot}" style="--sc:var(--${it?.stat || 'STR'})" aria-label="${SLOT_NAME[slot]}: ${it ? esc(it.name) : 'empty'}">
+    <span class="si">${GEAR_ICON[slot]}</span><small class="tnum">${it ? `+${it.pct}% ${it.stat}` : SLOT_NAME[slot]}</small></button>`;
+}
 
 export function html(app) {
   const st = app.result.stats, g = store.game;
   const p = playerFrom(st, g);
   let out = `<div class="topbar"><h1>Your hero</h1></div>
-  <div class="stage" id="herostage"></div>
-  <div class="chips" style="justify-content:center;margin-top:10px">
+  <section class="doll">
+    <div class="col">${socket('head', g)}${socket('body', g)}${socket('feet', g)}</div>
+    <div class="stage" id="herostage"></div>
+    <div class="col pair">${socket('weapon', g)}${socket('hands', g)}</div>
+  </section>
+  <div class="chips" style="justify-content:center;margin-top:12px">
     <span class="chip">Level ${st.charLevel}</span><span class="chip tnum">${p.maxHP} HP</span><span class="chip tnum">${p.atk.toFixed(0)} attack</span>${p.agi ? `<span class="chip tnum">${Math.round(p.dodge * 100)}% dodge</span>` : ""}
   </div>
+  <div class="section-title">Stats</div>
   <div class="statlist">`;
   for (const s of STATS) {
     const x = st[s], sk = SKILLS[s], rank = x.tracked ? skillRank(x.level) : 0;
-    const skillTxt = !x.tracked ? `Not tracked. Track ${HABIT[STAT_HABIT[s]].name.toLowerCase()} to grow it.`
+    const skillTxt = !x.tracked ? "Not tracked"
       : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks at level ${SKILL_UNLOCK}.`;
     out += `<div class="statline ${x.tracked ? '' : 'off'}" style="${statVar(s)}" data-tree="${s}" role="button" tabindex="0" aria-label="${STAT_NAME[s]} growth tree">
       <span class="statchip" style="text-align:center">${s}</span>
@@ -25,27 +49,44 @@ export function html(app) {
         <div class="small muted" style="margin-top:4px">${esc(skillTxt)}</div></div>
       <span class="lv tnum">${x.level}<small>›</small></span></div>`;
   }
-  out += `</div><p class="small faint">Tap a stat to see what every level gives. Character level is the average of the stats you track. Numbers are first guesses to tune while testing.</p>`;
-
-  out += `<div class="section-title">Gear</div><div class="gear">`;
-  for (const slot of SLOTS) {
-    const it = g.inventory.find(i => i.id === g.equipped[slot]);
-    out += `<div class="slotrow"><span class="sl">${SLOT_NAME[slot]}</span><div class="it">${it ? `${esc(it.name)}<small>+${it.pct}% ${it.stat}${canEquip(it, st) ? '' : ` · needs ${it.stat} ${it.req}`}</small>` : '<span class="faint">Empty</span>'}</div>
-      ${it ? `<button class="btn" data-unequip="${slot}">Remove</button>` : ''}</div>`;
-  }
   out += `</div>`;
-  const bag = g.inventory.filter(i => !Object.values(g.equipped).includes(i.id));
-  out += `<div class="section-title">Bag (${bag.length})</div>`;
-  if (!bag.length) out += `<p class="muted small">Gear drops only when you beat a boss: one piece each time.</p>`;
-  else out += `<div class="gear">${bag.slice().reverse().map(it => {
-    const ok = canEquip(it, st);
-    return `<div class="slotrow"><span class="sl">${SLOT_NAME[it.slot]}</span><div class="it">${esc(it.name)}<small>+${it.pct}% ${it.stat} · needs ${it.stat} ${it.req}</small></div>
-      <button class="btn" data-equip="${it.id}" ${ok ? '' : 'disabled'}>${ok ? 'Equip' : 'Locked'}</button></div>`;
-  }).join('')}</div>`;
-
   out += `<div class="section-title">Boss</div><div class="group"><h2>${esc(bossName(g.boss.loop))}</h2>
     <p class="muted small" style="margin:0">Defeated ${g.boss.kills || 0} time${g.boss.kills === 1 ? '' : 's'}. ${g.runs} run${g.runs === 1 ? '' : 's'} played.</p></div>`;
   return out;
+}
+
+// ---- gear picker: slides up from the bottom so the hero above stays in view and redraws on every swap ----
+let pickSlot = null, pickEl = null;
+function pickerHtml(app, slot) {
+  const g = store.game, st = app.result.stats;
+  const row = (it, wornNow) => {
+    const ok = canEquip(it, st);
+    return `<div class="gpick ${wornNow ? 'on' : ''}" style="--sc:var(--${it.stat})"><span class="si">${GEAR_ICON[it.slot]}</span>
+      <div><b>${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}</small></div>
+      ${wornNow ? '<span class="tag">Worn</span>' : `<button class="btn ${ok ? 'primary' : ''}" data-wear="${it.id}" ${ok ? '' : 'disabled'}>${ok ? 'Wear' : 'Locked'}</button>`}</div>`;
+  };
+  const cur = worn(g, slot), others = bagOf(g).filter(i => i.slot === slot);
+  let rows = (cur ? row(cur, true) : '') + others.slice().reverse().map(it => row(it, false)).join('');
+  if (cur) rows += `<div class="gpick none"><span class="si">${GEAR_ICON.none}</span><div><b>Nothing</b><small>Take it off</small></div><button class="btn" data-off="${slot}">Remove</button></div>`;
+  if (!cur && !others.length) rows = `<p class="muted small" style="margin:4px 0">Nothing yet</p>`;
+  return `<div class="gsheet" role="dialog" aria-label="${SLOT_NAME[slot]}">
+    <div class="gsheet-head"><span class="si">${GEAR_ICON[slot]}</span><h2>${SLOT_NAME[slot]}</h2><button class="iconbtn" data-pclose aria-label="Close">✕</button></div>
+    <div class="gsheet-list">${rows}</div></div>`;
+}
+export function closePicker() { pickEl?.remove(); pickEl = null; pickSlot = null; document.querySelectorAll('.sock.sel').forEach(b => b.classList.remove('sel')); }
+function openPicker(app, slot) {
+  pickEl?.remove();
+  pickSlot = slot; pickEl = document.createElement('div'); pickEl.className = 'gsheet-wrap'; pickEl.innerHTML = pickerHtml(app, slot);
+  document.body.append(pickEl);
+  document.querySelectorAll('.sock').forEach(b => b.classList.toggle('sel', b.dataset.slot === slot));
+  pickEl.querySelector('[data-pclose]').onclick = closePicker;
+  pickEl.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => {
+    const g = structuredClone(store.game), it = g.inventory.find(i => i.id === b.dataset.wear);
+    g.equipped[it.slot] = it.id; setGame(g); // re-renders the screen: the hero redraws with the new piece
+  });
+  pickEl.querySelectorAll('[data-off]').forEach(b => b.onclick = () => {
+    const g = structuredClone(store.game); delete g.equipped[b.dataset.off]; setGame(g);
+  });
 }
 
 // ---- growth tree ----
@@ -79,8 +120,8 @@ function treeHtml(app, s) {
   }
   return `<div class="sheet-bg" data-close></div><section class="sheet" role="dialog" aria-label="${STAT_NAME[s]} growth tree" style="${statVar(s)}">
     <div class="sheet-head"><span class="statchip">${s}</span><h2>${STAT_NAME[s]}</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
-    <p class="muted small" style="margin:0 0 4px">${esc(E.what)}. Every level is +${Math.round(TUNE.perLevel * 100)}%. Grows from ${esc(HABIT[STAT_HABIT[s]].name.toLowerCase())}: 60 XP a level.</p>
-    ${x.tracked ? '' : `<p class="small" style="color:var(--warn);margin:0 0 4px">Not tracked, so it stays at level 1. Track ${esc(HABIT[STAT_HABIT[s]].name.toLowerCase())} in Settings to grow it.</p>`}
+    <p class="muted small" style="margin:0 0 4px">${esc(E.what)}</p>
+    ${x.tracked ? '' : `<p class="small" style="color:var(--warn);margin:0 0 4px">Not tracked</p>`}
     <ol class="tree">${rows}</ol></section>`;
 }
 function openTree(app, s) {
@@ -95,11 +136,7 @@ export function bind(app, el) {
   el.querySelectorAll('[data-tree]').forEach(b => { b.onclick = () => openTree(app, b.dataset.tree); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTree(app, b.dataset.tree); } }; });
   if (Stage.mount(el.querySelector('#herostage'), 'hero')) Stage.setHero(app.look(), app.gear());
   else el.querySelector('#herostage').innerHTML = '<p class="muted" style="padding:16px">3D view unavailable on this device.</p>';
-  el.querySelectorAll('[data-equip]').forEach(b => b.onclick = () => {
-    const g = structuredClone(store.game), it = g.inventory.find(i => i.id === b.dataset.equip);
-    g.equipped[it.slot] = it.id; setGame(g); toast(`Equipped ${it.name}`);
-  });
-  el.querySelectorAll('[data-unequip]').forEach(b => b.onclick = () => {
-    const g = structuredClone(store.game); delete g.equipped[b.dataset.unequip]; setGame(g);
-  });
+  el.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => (pickSlot === b.dataset.slot ? closePicker() : openPicker(app, b.dataset.slot)));
+  if (pickSlot && pickEl) openPicker(app, pickSlot); // keep the picker open (and current) across re-renders
+
 }

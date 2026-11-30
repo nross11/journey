@@ -1,5 +1,7 @@
 // Journey app shell: boot, sign-in, navigation and shared app state.
 import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGuest, setGame } from './store.js';
+import { watchForUpdates } from './update.js';
+import { checkLevelUps } from './levelup.js';
 import { compute, trackedHabits, projectedStats } from './rules.js';
 import { todayStr, diffDays } from './dates.js';
 import { SLOTS, tuneBoss } from './combat.js';
@@ -16,7 +18,7 @@ import * as Push from './push.js';
 
 const root = document.getElementById('app');
 const VIEWS = { today: Today, battle: BattleView, journal: Journal, hero: HeroView, settings: SettingsView };
-const NAV = [['today', 'Quests'], ['battle', 'Battle'], ['journal', 'Journal'], ['hero', 'Hero'], ['settings', 'Settings']];
+const NAV = [['journal', 'Journal'], ['today', 'Quests'], ['battle', 'Battle'], ['hero', 'Hero'], ['settings', 'Settings']];
 
 export const app = {
   config: { googleClientId: '', devLogin: false, vapidPublicKey: '' },
@@ -56,8 +58,11 @@ function draw() {
   const g = store.game;
   if (g.tutorialDone && !g.boss.s) setGame({ ...g, boss: { ...g.boss, s: tuneBoss(projectedStats(store.settings, app.result, t), g), setDay: t } });
   const V = VIEWS[app.view] || Today;
+  if (V !== HeroView) HeroView.closePicker();
   root.innerHTML = `<main class="screen" id="screen">${V.html(app)}</main>${navHtml()}`;
   V.bind?.(app, root.querySelector('#screen'));
+  // Level-ups get their moment on the Quests tab, after the XP bars have animated.
+  if (V === Today) setTimeout(() => { if (app.view === 'today' && !app.battle) checkLevelUps(app, store.user?.id); }, 900);
   root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => app.go(b.dataset.nav));
 }
 
@@ -122,14 +127,26 @@ async function enter(user) {
   if (!isGuest()) Push.refresh(app);
 }
 
+// Preview builds only: wipe this device's Journey data and go back to the sign-in screen (zero state).
+export async function startFresh() {
+  if (!app.config.preview) return;
+  signingOut = true;
+  try { if (!isGuest()) await api('/api/logout', { method: 'POST', body: {} }); } catch { /* offline: local wipe still works */ }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('journey:')) localStorage.removeItem(k); } catch { /* storage blocked */ }
+  location.reload();
+}
+
+let signingOut = false; // a sync that 401s mid sign-out isn't an expired session
 export async function signOut() {
+  signingOut = true;
+  setLastUser(null); // first, so other open tabs see it was deliberate
   try { if (!isGuest()) { await Push.unsubscribe(app); await api('/api/logout', { method: 'POST', body: {} }); } } catch { /* offline: local sign-out still works */ }
-  setLastUser(null);
   location.reload();
 }
 
 // ---------- boot ----------
 async function boot() {
+  watchForUpdates();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   const qs = new URLSearchParams(location.search);
   if (qs.get('signin_error')) history.replaceState(null, '', '/');
@@ -146,7 +163,7 @@ async function boot() {
   }
 }
 
-onChange(() => { if (store.user && !app.battle) { if (store.syncState === 'signedOut') signInScreen('You were signed out. Please sign in again.'); else render(); } });
+onChange(() => { if (store.user && !app.battle) { if (store.syncState === 'signedOut') { signInScreen(signingOut || !lastUser() ? '' : 'You were signed out. Please sign in again.'); } else render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && store.user) { if (!isGuest()) sync(); render(); } });
 window.addEventListener('online', () => { if (store.user && !isGuest()) sync(); });
 

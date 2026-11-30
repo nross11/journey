@@ -9,12 +9,28 @@
   ],
   "vars": {
     // Public values. The Google client ID is not a secret.
-    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "157259419437-h61vo4ltveclsn7kd5re2c366te422m8.apps.googleusercontent.com",
     "ALLOWED_EMAILS": "",
     "VAPID_PUBLIC_KEY": "BBXliFOoYtbD0PEGlZy3ckLxVX1b3L9Sl-r31vU12jj1Xca-p9anbcGTgcL6690pPKJw4879ONTN7FzimWQImig",
     "VAPID_SUBJECT": "https://journey.nross11.workers.dev"
     // Secret (set with `wrangler secret put VAPID_PRIVATE_JWK`): the private half of the push key.
   },
+  // Lets the app notice a newer deploy (/api/version).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "triggers": { "crons": ["*/15 * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Preview deployments of branches (`wrangler preview`): their own test database, never the live one.
+  "previews": {
+    "version_metadata": { "binding": "CF_VERSION_METADATA" },
+    "d1_databases": [
+      { "binding": "DB", "database_name": "journey-preview", "database_id": "d90bb541-9109-49cb-826e-95a4816e506a", "migrations_dir": "migrations" }
+    ],
+    "vars": {
+      "PREVIEW": "1",
+      "GOOGLE_CLIENT_ID": "157259419437-h61vo4ltveclsn7kd5re2c366te422m8.apps.googleusercontent.com",
+      "ALLOWED_EMAILS": "",
+      "VAPID_PUBLIC_KEY": "BBXliFOoYtbD0PEGlZy3ckLxVX1b3L9Sl-r31vU12jj1Xca-p9anbcGTgcL6690pPKJw4879ONTN7FzimWQImig",
+      "VAPID_SUBJECT": "https://journey.nross11.workers.dev"
+    }
+  }
 }

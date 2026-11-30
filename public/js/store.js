@@ -32,6 +32,7 @@ export function load(user) {
   setLastUser(user);
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(keyFor(user.id)) || 'null'); } catch { raw = null; }
+  if (!raw && user.id !== 'guest') raw = adoptGuest();
   store.settings = raw?.settings || newSettings(todayStr());
   store.logs = raw?.logs || {};
   store.game = migrateGame(raw?.game);
@@ -39,6 +40,26 @@ export function load(user) {
   store.dirtySettings = !!raw?.dirtySettings;
   store.dirtyGame = !!raw?.dirtyGame;
   store.lastSync = raw?.lastSync || 0;
+}
+
+// First sign-in on a device that was used without an account: carry the device-only data into the account.
+// Everything is marked unsynced so the next sync uploads it; the server keeps the newer copy of each row.
+// The guest copy is kept under a backup key, not deleted.
+function adoptGuest() {
+  let g = null;
+  try { g = JSON.parse(localStorage.getItem(keyFor('guest')) || 'null'); } catch { return null; }
+  if (!g?.settings?.onboarded && !Object.keys(g?.logs || {}).length) return null;
+  const now = Date.now();
+  const touch = o => (o ? { ...o, updatedAt: Math.max(o.updatedAt || 0, 1) } : o);
+  const out = {
+    settings: touch(g.settings), logs: g.logs || {}, game: touch(g.game),
+    dirtyLogs: Object.keys(g.logs || {}), dirtySettings: !!g.settings, dirtyGame: !!g.game, lastSync: 0,
+  };
+  try {
+    localStorage.setItem(`${keyFor('guest')}:imported:${now}`, JSON.stringify(g));
+    localStorage.removeItem(keyFor('guest'));
+  } catch { /* storage blocked: the import still happens for this session */ }
+  return out;
 }
 
 export function persist() {

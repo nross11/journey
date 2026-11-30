@@ -1,40 +1,44 @@
 // The daily log screen: one day with back/forward arrows, the small hero, and a card per habit.
-// Each card: name + stat level + log control, then this week's progress and streak, then XP to the next stat level.
+// Each card: name + stat level + log control, then this week's progress, then XP to the next stat level.
 import { store, getLog, setLog } from './store.js';
-import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME } from './rules.js';
+import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME, heroName, onTrackWeekXP } from './rules.js';
 import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr, dowLetter } from './dates.js';
-import { esc, fmt, icon, toast, bindHold, statVar } from './ui.js';
+import { esc, fmt, icon, toast, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Push from './push.js';
+import { badgeRow, ICON, bindBadges } from './badges.js';
+
+const sigil = id => `<svg class="sg-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
 
 export function html(app) {
   const r = app.result, s = store.settings, D = app.day, T = todayStr();
   const ws = weekStart(D), W = r.week[ws];
   const st = r.stats;
   const tracked = W ? HABITS.filter(h => isActive(s, h.id, ws) && W.habits[h.id]) : [];
-  const fracs = HABITS.filter(h => st[h.stat].tracked).map(h => st[h.stat].frac);
-  const avgFrac = fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : 0;
+  // Pane bar: XP earned this week against a fully on-track week, the strength the next boss is tuned for.
+  const wsT = weekStart(T), WT = r.week[wsT];
+  const live = WT ? HABITS.filter(h => isActive(s, h.id, wsT) && WT.habits[h.id]) : [];
+  const weekXP = Math.round(live.reduce((a, h) => a + WT.habits[h.id].xp, 0));
+  const weekGoal = Math.round(live.reduce((a, h) => a + onTrackWeekXP(s, h.id, wsT, WT.habits[h.id].streakBefore), 0));
+  const weekFrac = weekGoal ? Math.min(1, weekXP / weekGoal) : 0;
   const rest = isRestDay(s, D);
   const restNow = currentRest(s, T);
 
-  let out = `<div class="dayhead">
+  // Character frame: the hero, level and streak badges. The date arrows sit below it because they only move the cards.
+  let out = `<div class="framewrap" id="framewrap"><section class="herostrip frame" id="herostrip">
+    <div class="portrait" id="portrait"></div>
+    <div class="frame-info">
+      <div class="hname">${esc(heroName(s))}</div>
+      <div class="lvl">Level ${st.charLevel}${restNow ? ' <span class="chip rest">Resting</span>' : ''}</div>
+      <div class="xpbar wk" role="img" aria-label="${weekXP} of ${weekGoal} XP this week"><i style="width:${Math.round(weekFrac * 100)}%"></i><span class="tnum">${weekXP} / ${weekGoal} XP this week</span></div>
+      ${badgeRow(app, 'sm')}
+    </div>
+  </section></div>
+  <div class="dayhead">
     <button class="iconbtn" data-day="-1" aria-label="Previous day">${icon('left')}</button>
     <div class="title"><b>${esc(prettyDay(D, T))}</b><small>${D === T ? esc(shortDate(D)) : `<button class="linkbtn" data-day="today">Back to today</button>`}</small></div>
     <button class="iconbtn" data-day="1" aria-label="Next day" ${D >= T ? 'disabled' : ''}>${icon('right')}</button>
-  </div>
-  <section class="herostrip" id="herostrip">
-    <div class="portrait" id="portrait"></div>
-    <div>
-      <div class="lvl">Level ${st.charLevel}</div>
-      <div class="sub tnum">${fmt(st.totalXP)} XP earned</div>
-      <div class="xpbar" aria-hidden="true"><i style="width:${Math.round(avgFrac * 100)}%"></i></div>
-      <div class="chips">
-        <span class="chip perfect" title="Weeks in a row hitting every target">${icon('gem')}<b class="tnum">${r.perfect}</b> perfect week${r.perfect === 1 ? '' : 's'}</span>
-        ${W && !W.complete && tracked.length ? (W.perfectSoFar ? '<span class="chip ok">On track this week</span>' : '') : ''}
-        ${restNow ? `<span class="chip rest">Resting</span>` : ''}
-      </div>
-    </div>
-  </section>`;
+  </div>`;
 
   if (rest) out += `<div class="banner rest"><span class="grow">${D === T ? 'You are resting.' : 'This was a rest day.'} Logs earn no XP, streaks are frozen and there's no decay.</span></div>`;
   out += Push.bannerHtml(app);
@@ -46,7 +50,6 @@ export function html(app) {
   return out;
 }
 
-const streakHtml = n => `<span class="streak ${n ? '' : 'zero'}" title="Weeks in a row hitting this target">${icon('flame')}${n} wk</span>`;
 
 // What a target says, for the "new target starts Monday" note.
 function targetText(kind, p) {
@@ -62,8 +65,9 @@ function pendingNote(h, ws, T) {
   const a = paramsAt(s, h.id, ws), b = paramsAt(s, h.id, next);
   const ka = kindAt(s, h.id, ws), kb = kindAt(s, h.id, next);
   const parts = [];
-  if (ka !== kb) parts.push(kb === 'cal' ? 'calorie mode' : 'daily rule mode');
-  if (kb === 'days' && h.id === 'eating' && a.rule !== b.rule) parts.push(`rule: ${b.rule}`);
+  if (ka !== kb) parts.push(kb === 'days' ? 'daily check' : 'track the number');
+  if (kb === 'days' && b.rule && a.rule !== b.rule) parts.push(`rule: ${b.rule}`);
+  if (kb === 'days' && h.id === 'steps' && a.goal !== b.goal) parts.push(`${fmt(b.goal)} steps`);
   if (targetText(ka, a) !== targetText(kb, b)) parts.push(targetText(kb, b));
   if (!parts.length) return '';
   return `<div class="h-note">New target starts Mon: ${esc(parts.join(', '))}</div>`;
@@ -104,54 +108,79 @@ function xpLine(app, stat) {
   const cur = app.result.stats[stat];
   const prev = app.xpPrev[stat] || cur;
   const from = prev.level === cur.level ? prev.frac : prev.level < cur.level ? prev.frac : cur.frac;
-  const label = cur.need ? `<b class="tnum">${fmt(cur.into)}</b> / ${fmt(cur.need)} XP to ${stat} ${cur.level + 1}` : `${stat} is maxed`;
+  const label = cur.need ? `<b class="tnum">${fmt(cur.into)}</b> / ${fmt(cur.need)} XP` : 'Max level';
   return `<div class="h-xp"><div class="xpthin" data-stat="${stat}" data-from="${from.toFixed(4)}" data-to="${cur.frac.toFixed(4)}" data-up="${prev.level < cur.level ? cur.level : ''}"><i style="width:${(from * 100).toFixed(1)}%"></i></div><span>${label}</span></div>`;
 }
 
 function card(app, h, H, D, T, ws, rest) {
   const s = store.settings;
   const v = getLog(D, h.id);
-  const streak = H.streakShown ?? H.streakAfter ?? 0;
   const lv = app.result.stats[h.stat];
   const days = weekDays(ws);
   const k = H.kind, p = H.p;
   const restNote = rest ? ' · rest day, no XP' : '';
   let sub = '', ctl = '', week = '', prog = '', done = false;
 
+  // Every card is held to log. Day habits log straight away; number habits (track-the-number modes) charge, then ask for the number.
+  let holdCard = false, numHold = false;
   if (k === 'days') {
-    if (h.id === 'eating') sub = `Rule: ${esc(p.rule)}`;
+    sub = p.rule ? esc(p.rule) : h.id === 'steps' ? `Goal ${fmt(p.goal)} steps` : '';
     done = v > 0;
-    ctl = done
-      ? `<button class="donebtn" data-undo="${h.id}" aria-label="Logged. Tap to undo">${icon('check')}<span>Done</span></button>`
-      : `<button class="hold" data-hold="${h.id}" aria-label="Press and hold to log ${esc(h.name)}"><span class="fill"></span><span class="lbl"><span class="ring"></span>Hold to log</span></button>`;
+    holdCard = !done;
+    ctl = `<span class="sigil ${done ? 'on' : ''}" ${done ? `data-undo="${h.id}" role="button" tabindex="0" aria-label="Logged. Tap to undo"` : 'aria-hidden="true"'}>${sigil(h.id)}</span>`;
     week = weekDots(H, days, D, T, s, false);
-    prog = H.count >= p.days ? `<b>${H.count}/${p.days}</b> ${icon('check')}` : `<b>${H.count}/${p.days}</b> this week`;
+    prog = H.count >= p.days ? `<b>${H.count}/${p.days}</b> ${icon('check')}` : `<b>${H.count}/${p.days}</b>`;
   } else if (k === 'steps' || k === 'cal') {
     const isSteps = k === 'steps';
     const goal = isSteps ? p.goal : p.max;
     done = v != null && (isSteps ? v >= goal : v <= goal);
-    sub = isSteps ? `Goal ${fmt(goal)} a day` : `Under ${fmt(goal)} cal a day`;
-    ctl = `<form class="numctl" data-num="${h.id}"><input type="number" inputmode="numeric" min="0" step="1" placeholder="${isSteps ? 'Steps' : 'Calories'}" value="${v ?? ''}" aria-label="${isSteps ? 'Steps' : 'Calories'} for this day"><button class="btn ${v == null ? 'primary' : ''}" type="submit" aria-label="Save">${v == null ? 'Save' : icon('check')}</button></form>`;
+    sub = v != null ? `<b class="tnum">${fmt(v)}</b> · ${isSteps ? 'goal' : 'under'} ${fmt(goal)}` : `${isSteps ? 'Goal' : 'Under'} ${fmt(goal)} a day`;
+    holdCard = numHold = true;
+    ctl = `<span class="sigil ${done ? 'on' : v != null ? 'part' : ''}" aria-hidden="true">${sigil(h.id)}</span>`;
     week = weekBars(H, days, D, T, goal, isSteps);
-    prog = H.logged ? `avg <b>${fmt(H.avg)}</b>` : 'no entries yet';
+    prog = H.logged ? `avg <b>${fmt(H.avg)}</b>` : '';
   } else {
-    const count = v ?? 0;
     const over = H.total > p.budget;
-    sub = `Budget ${p.budget} a week`;
-    ctl = `<div class="drinkctl"><button class="btn" data-drink="-1" ${count <= 0 ? 'disabled' : ''} aria-label="Remove a drink">−</button><span class="count tnum" aria-label="Drinks on this day">${count}</span><button class="btn plus" data-drink="1" aria-label="Add a drink">+</button></div>`;
+    done = v != null && !over;
+    sub = v != null ? `<b class="tnum">${fmt(v)}</b> today · budget ${p.budget} a week` : `Budget ${p.budget} a week`;
+    holdCard = numHold = true;
+    ctl = `<span class="sigil ${v != null ? (over ? 'part' : 'on') : ''}" aria-hidden="true">${sigil(h.id)}</span>`;
     week = weekDots(H, days, D, T, s, true);
-    prog = `<b class="${over ? 'bad' : ''}">${H.total}/${p.budget}</b> ${over ? 'over' : 'this week'}`;
+    prog = `<b class="${over ? 'bad' : ''}">${H.total}/${p.budget}</b>${over ? ' over' : ''}`;
   }
 
-  return `<article class="habit ${done ? 'done' : ''}" style="${statVar(h.stat)}">
+  const attrs = holdCard ? `data-cardhold="${h.id}" ${numHold ? 'data-num="1"' : ''} aria-label="Press and hold to log ${esc(h.name)}"` : '';
+  return `<article class="habit sf v2 ${done ? 'done' : ''} ${holdCard ? 'holdable' : ''}" style="${statVar(h.stat)}" ${attrs}>
+    ${holdCard ? '<span class="cardfill" aria-hidden="true"></span>' : ''}
     <div class="h-top">
-      <div class="h-name"><h3>${esc(h.name)}</h3><span class="statchip" title="${STAT_NAME[h.stat]} level ${lv.level}">${h.stat} ${lv.level}</span>${sub ? `<small>${sub}</small>` : ''}</div>
+      <div class="h-name"><h3>${STAT_NAME[h.stat]} <span class="lv tnum">${lv.level}</span></h3></div>
       <div class="h-ctl">${ctl}</div>
     </div>
-    <div class="h-week">${week}<span class="h-prog">${prog}${restNote ? `<span class="faint">${restNote}</span>` : ''}</span>${streakHtml(streak)}</div>
-    ${pendingNote(h, ws, T)}
     ${xpLine(app, h.stat)}
+    <div class="h-act"><span class="h-what">${esc(h.name)}</span>${sub ? `<span class="h-sub">${sub}</span>` : ''}</div>
+    <div class="h-week">${week}<span class="h-prog">${prog}${restNote ? `<span class="faint">${restNote}</span>` : ''}</span></div>
+    ${pendingNote(h, ws, T)}
   </article>`;
+}
+
+// Whole-card press and hold (style 2). Scrolling cancels it: the browser takes over the touch and fires pointercancel.
+function bindCardHold(card, onDone, ms = 600) {
+  let start = 0, raf = 0, active = false, x0 = 0, y0 = 0;
+  const set = p => card.style.setProperty('--p', p.toFixed(3));
+  const stop = () => { active = false; cancelAnimationFrame(raf); set(0); };
+  const tick = () => {
+    if (!active) return;
+    const p = Math.min(1, (performance.now() - start) / ms);
+    set(p);
+    if (p >= 1) { stop(); try { navigator.vibrate?.(12); } catch { /* not supported */ } onDone(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  card.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button,a,input,[data-undo]')) return; x0 = e.clientX; y0 = e.clientY; active = true; start = performance.now(); raf = requestAnimationFrame(tick); });
+  card.addEventListener('pointermove', e => { if (active && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => card.addEventListener(t, stop));
+  card.addEventListener('contextmenu', e => e.preventDefault());
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDone(); } });
+  card.tabIndex = 0;
 }
 
 function logged(app, h, before, verb) {
@@ -189,6 +218,8 @@ export function bind(app, el) {
   if (!Stage.mount(el.querySelector('#portrait'), 'portrait')) el.querySelector('#portrait').innerHTML = '';
   else Stage.setHero(app.look(), app.gear());
   animateXP(app, el);
+  bindBadges(el);
+  pinFrame(el);
 
   el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
     const d = b.dataset.day;
@@ -196,31 +227,66 @@ export function bind(app, el) {
     if (diffDays(app.day, todayStr()) > 0) app.day = todayStr();
     app.render();
   });
-  el.querySelectorAll('[data-hold]').forEach(b => bindHold(b, () => {
-    const id = b.dataset.hold, before = app.result.stats.totalXP;
+  el.querySelectorAll('[data-cardhold]').forEach(c => bindCardHold(c, () => {
+    const id = c.dataset.cardhold, before = app.result.stats.totalXP;
+    if (c.dataset.num) { openNum(app, D, id); return; }
     setLog(D, id, 1);
     toast(logged(app, id, before, 'Logged'), { label: 'Undo', fn: () => setLog(D, id, null) });
   }));
-  el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => {
+  el.querySelectorAll('[data-undo]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
     const id = b.dataset.undo, prev = getLog(D, id);
     setLog(D, id, null);
     toast(`Removed ${HABIT[id].short}`, { label: 'Undo', fn: () => setLog(D, id, prev) });
   });
-  el.querySelectorAll('form[data-num]').forEach(f => f.onsubmit = e => {
-    e.preventDefault();
-    const id = f.dataset.num, raw = f.querySelector('input').value.trim(), prev = getLog(D, id);
-    const n = raw === '' ? null : Math.max(0, Math.round(Number(raw)));
-    if (n != null && !Number.isFinite(n)) return;
+  Push.bindBanner(app, el);
+}
+
+// Steps / calories entry: a small sheet with one number field.
+function openNum(app, D, id) {
+  const h = HABIT[id], isSteps = id === 'steps', isDrinks = id === 'drinking', prev = getLog(D, id), T = todayStr();
+  const p = paramsAt(store.settings, id, weekStart(D)) || {}, goal = isSteps ? p.goal : isDrinks ? p.budget : p.max;
+  const box = document.createElement('div'); box.className = 'sheet-wrap';
+  box.innerHTML = `<div class="sheet-bg" data-close></div><section class="sheet numsheet" role="dialog" aria-label="${esc(h.name)}" style="${statVar(h.stat)}">
+    <div class="sheet-head"><span class="statchip">${h.stat}</span><h2>Build ${STAT_NAME[h.stat]}</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <form class="numform">
+      <label class="small muted" for="numin">${esc(isSteps ? 'Steps' : isDrinks ? 'Drinks' : 'Calories')} · ${esc(prettyDay(D, T))}${goal != null ? ` · ${isSteps ? 'goal' : isDrinks ? 'budget' : 'under'} ${fmt(goal)}${isDrinks ? ' a week' : ''}` : ''}</label>
+      <input id="numin" type="number" inputmode="numeric" min="0" step="1" value="${prev ?? ''}" placeholder="0">
+      <div class="numbtns">${prev != null ? '<button type="button" class="btn" data-clear>Clear</button>' : ''}<button type="submit" class="btn primary big">Save</button></div>
+    </form></section>`;
+  document.body.append(box); document.body.style.overflow = 'hidden';
+  const close = () => { box.remove(); document.body.style.overflow = ''; };
+  box.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  const input = box.querySelector('#numin'); input.focus();
+  const save = n => {
+    close();
     if (n === prev) return;
     const before = app.result.stats.totalXP;
     setLog(D, id, n);
-    toast(n == null ? `Cleared ${HABIT[id].short}` : logged(app, id, before, 'Saved'), { label: 'Undo', fn: () => setLog(D, id, prev) });
-  });
-  el.querySelectorAll('[data-drink]').forEach(b => b.onclick = () => {
-    const id = 'drinking', prev = getLog(D, id), cur = prev ?? 0;
-    const next = Math.max(0, cur + Number(b.dataset.drink));
-    setLog(D, id, next === 0 && Number(b.dataset.drink) < 0 ? null : next);
-    toast(Number(b.dataset.drink) > 0 ? `Drink added · ${next} on this day` : `Drink removed · ${next} on this day`, { label: 'Undo', fn: () => setLog(D, id, prev) });
-  });
-  Push.bindBanner(app, el);
+    toast(n == null ? `Cleared ${h.short}` : logged(app, id, before, 'Saved'), { label: 'Undo', fn: () => setLog(D, id, prev) });
+  };
+  box.querySelector('[data-clear]')?.addEventListener('click', () => save(null));
+  box.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const raw = input.value.trim(), n = raw === '' ? null : Math.max(0, Math.round(Number(raw)));
+    if (n != null && !Number.isFinite(n)) return;
+    save(n);
+  };
+}
+
+// The character frame stays at the top of the screen as a compact strip once you scroll past it.
+// Its wrapper keeps the full height in the page, so nothing jumps when it pins.
+let onScroll = null;
+function pinFrame(el) {
+  const wrap = el.querySelector('#framewrap'), frame = el.querySelector('#herostrip');
+  if (!wrap || !frame) return;
+  if (onScroll) window.removeEventListener('scroll', onScroll);
+  wrap.style.height = '';
+  wrap.style.height = frame.offsetHeight + 'px';
+  onScroll = () => {
+    if (!wrap.isConnected) { window.removeEventListener('scroll', onScroll); onScroll = null; return; }
+    frame.classList.toggle('pinned', wrap.getBoundingClientRect().bottom < 70);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 }

@@ -40,33 +40,53 @@ test('streak multiplier applies in the second week', () => {
   const logs = {};
   for (const w of [0, 7]) for (const d of [0, 1, 2]) log(logs, addDays(W1, w + d), 'exercise');
   const r = compute(s, logs, addDays(W1, 13));
-  assert.equal(r.xp.STR, 60 + 66); // second week x1.1
+  assert.equal(r.xp.STR, 66 + 66); // week 1: 60 +10% all-on-track; week 2 (in progress): 60 x1.1 streak
 });
 
 test('steps: daily goal days and weekly average', () => {
-  const s = setup({ steps: { goal: 7000 } });
+  const s = setup({ steps: { mode: 'count', goal: 7000 } });
   const logs = {};
   [8000, 6000, 9000, 7500, 7000].forEach((v, i) => log(logs, addDays(W1, i), 'steps', v));
   const r = compute(s, logs, addDays(W1, 7));
   // 4 goal days x10 + weekly avg 7500 >= 7000 -> +50
-  assert.equal(r.xp.AGI, 40 + 50);
+  assert.equal(r.xp.AGI, 99); // (40 + 50) +10% all-on-track
   assert.equal(r.week[W1].habits.steps.hit, true);
 });
 
 test('drinking: 60 XP for a week under budget', () => {
-  const s = setup({ drinking: { budget: 7 } });
+  const s = setup({ drinking: { mode: 'budget', budget: 7 } });
   const logs = {};
   log(logs, W1, 'drinking', 3); log(logs, addDays(W1, 3), 'drinking', 2);
-  assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 60);
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 66);
   log(logs, addDays(W1, 5), 'drinking', 5);
   assert.equal(compute(s, logs, addDays(W1, 7)).xp.SPI, 0);
+});
+
+test('basic modes: steps goal, drinking rule and eating rule count days a week', () => {
+  const s = setup({ steps: null, drinking: null, eating: null });
+  assert.equal(s.habits.steps.hist[0].mode, 'goal');
+  assert.equal(s.habits.drinking.hist[0].days, 6);
+  const logs = {};
+  for (let d = 0; d < 5; d++) { log(logs, addDays(W1, d), 'steps'); log(logs, addDays(W1, d), 'eating'); }
+  for (let d = 0; d < 6; d++) log(logs, addDays(W1, d), 'drinking');
+  const r = compute(s, logs, addDays(W1, 7));
+  for (const id of ['steps', 'drinking', 'eating']) { assert.equal(r.week[W1].habits[id].kind, 'days'); assert.equal(r.week[W1].habits[id].hit, true); }
+});
+
+test('settings saved before basic modes keep the advanced steps and drink budget', () => {
+  const s = setup({});
+  s.habits.steps = { active: [{ from: W1, to: null }], hist: [{ goal: 8000, from: W1 }] };
+  s.habits.drinking = { active: [{ from: W1, to: null }], hist: [{ budget: 5, from: W1 }] };
+  const r = compute(s, {}, addDays(W1, 2));
+  assert.equal(r.week[W1].habits.steps.kind, 'steps');
+  assert.equal(r.week[W1].habits.drinking.kind, 'drinks');
 });
 
 test('calorie mode', () => {
   const s = setup({ eating: { mode: 'cal', max: 2000 } });
   const logs = {};
   [1800, 1900, 2100, 1950].forEach((v, i) => log(logs, addDays(W1, i), 'eating', v));
-  assert.equal(compute(s, logs, addDays(W1, 7)).xp.STA, 30 + 50);
+  assert.equal(compute(s, logs, addDays(W1, 7)).xp.STA, 88);
 });
 
 test('rest days earn no XP and rest weeks freeze streaks', () => {
@@ -76,7 +96,7 @@ test('rest days earn no XP and rest weeks freeze streaks', () => {
   s.rest = [{ start: addDays(W1, 7), end: addDays(W1, 13) }];
   log(logs, addDays(W1, 8), 'exercise');
   const r = compute(s, logs, addDays(W1, 14));
-  assert.equal(r.xp.STR, 60);
+  assert.equal(r.xp.STR, 66); // week 1 with the all-on-track +10%; the rest week earns nothing
   assert.equal(r.streak.exercise, 1); // frozen, not broken
 });
 
@@ -93,7 +113,7 @@ test('decay after 7 days with no log, floor level 1', () => {
 });
 
 test('decay is per habit, and drinking never decays', () => {
-  const s = setup({ exercise: { days: 3 }, reading: { days: 3 }, drinking: { budget: 7 } });
+  const s = setup({ exercise: { days: 3 }, reading: { days: 3 }, drinking: { mode: 'budget', budget: 7 } });
   const logs = {};
   for (let w = 0; w < 4; w++) for (const d of [0, 1, 2]) { log(logs, addDays(W1, w * 7 + d), 'exercise'); log(logs, addDays(W1, w * 7 + d), 'reading'); }
   for (let w = 4; w < 6; w++) for (const d of [0, 1, 2]) log(logs, addDays(W1, w * 7 + d), 'exercise'); // reading stops
@@ -110,7 +130,7 @@ test('levels', () => {
 });
 
 test('reminder helpers', () => {
-  const s = setup({ exercise: { days: 3 }, drinking: null });
+  const s = setup({ exercise: { days: 3 }, drinking: { mode: 'budget' } });
   const logs = {};
   assert.deepEqual(remainingToday(s, logs, W1), ['exercise']);
   log(logs, W1, 'exercise');
@@ -143,11 +163,11 @@ test('the boss is tuned to be beatable after one on-track week, at full health e
   while (!run.over && guard++ < 500) { if (run.phase === 'between') { advance(run); continue; } act(run, 'attack'); }
   assert.ok(['dead', 'bossKilled'].includes(run.result));
   const g2 = applyRun(game, run);
-  if (run.result === 'dead') { assert.equal(g2.inventory.length, 0); assert.equal(g2.boss.s, sc); }
-  else { assert.equal(g2.inventory.length, 1); assert.equal(g2.boss.loop, 1); assert.equal(g2.boss.s, null); }
+  if (run.result === 'dead') { assert.equal(g2.inventory.length, 5); assert.equal(g2.boss.s, sc); }
+  else { assert.equal(g2.inventory.length, 6); assert.equal(g2.boss.loop, 1); assert.equal(g2.boss.s, null); }
 });
 
 test('old saves drop saved boss damage', () => {
   const g = migrateGame({ boss: { loop: 1, dmg: 0.6, unitsAtStart: 3, kills: 1 }, inventory: [], equipped: {}, runs: 4, wins: 1, tutorialDone: true });
-  assert.equal(g.v, 3); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
+  assert.equal(g.v, 4); assert.equal(g.inventory.length, 5); assert.equal(Object.keys(g.equipped).length, 5); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
 });

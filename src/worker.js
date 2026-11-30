@@ -33,8 +33,12 @@ async function route(req, env, url) {
   // CSRF guard: every non-GET call must come from our own pages (Google's redirect POST is checked separately).
   if (m !== 'GET' && p !== '/api/auth/google/redirect' && req.headers.get('origin') !== url.origin) return err(403, 'bad_origin');
 
+  if (p === '/api/version' && m === 'GET') {
+    // The deployed build's id. Open apps poll this to notice a newer deploy.
+    return json({ id: env.CF_VERSION_METADATA?.id || 'dev' }, 200, { 'cache-control': 'no-store' });
+  }
   if (p === '/api/config' && m === 'GET') {
-    return json({ googleClientId: env.GOOGLE_CLIENT_ID || '', devLogin: devAllowed(env, url), vapidPublicKey: env.VAPID_PUBLIC_KEY || '' });
+    return json({ googleClientId: env.GOOGLE_CLIENT_ID || '', devLogin: devAllowed(env, url), vapidPublicKey: env.VAPID_PUBLIC_KEY || '', preview: env.PREVIEW === '1' });
   }
   if (p === '/api/auth/google' && m === 'POST') {
     const { credential } = await req.json().catch(() => ({}));
@@ -245,7 +249,7 @@ export function recapFor(settings, logs, day) {
   if (!W) return null;
   const hs = Object.values(W.habits);
   const hit = hs.filter(h => h.hit || h.onTrack).length;
-  return `Week recap: ${hit} of ${hs.length} targets hit or on track. Level ${r.stats.charLevel}. ${r.perfect ? `${r.perfect} perfect week${r.perfect === 1 ? '' : 's'} in a row.` : ''}`.trim();
+  return `Week recap: ${hit} of ${hs.length} targets hit or on track. Level ${r.stats.charLevel}.`;
 }
 
 async function loadUserData(env, userId) {
