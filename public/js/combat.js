@@ -45,14 +45,33 @@ export const TUNE = {
   trashHP: 15, trashAtk: 3,
   simRuns: 240,
 };
+// Every hero starts in cheap kit, one piece per slot, so any boss drop is an upgrade.
+export const STARTER = [
+  { id: 'start-head', slot: 'head', model: 'hood', stat: 'AGI', pct: 1, req: 1, name: 'Patched Hood', from: 'starter' },
+  { id: 'start-body', slot: 'body', model: 'jerkin', stat: 'STA', pct: 1, req: 1, name: 'Worn Tunic', from: 'starter' },
+  { id: 'start-hands', slot: 'hands', model: 'wraps', stat: 'AGI', pct: 1, req: 1, name: 'Rag Wraps', from: 'starter' },
+  { id: 'start-feet', slot: 'feet', model: 'boots', stat: 'AGI', pct: 1, req: 1, name: 'Old Boots', from: 'starter' },
+  { id: 'start-weapon', slot: 'weapon', model: 'sword', stat: 'STR', pct: 1, req: 1, name: 'Rusty Sword', from: 'starter' },
+];
 export function newGame() {
-  return { v: 3, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 };
+  return addStarter({ v: 4, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 });
+}
+// Adds any missing starter piece to the bag and wears it in an empty slot.
+function addStarter(g) {
+  g = { ...g, inventory: g.inventory.slice(), equipped: { ...g.equipped } };
+  for (const it of STARTER) {
+    if (!g.inventory.some(i => i.id === it.id)) g.inventory.unshift({ ...it });
+    if (!g.equipped[it.slot]) g.equipped[it.slot] = it.id;
+  }
+  return g;
 }
 // Older saves kept boss damage between runs; that is gone now.
 export function migrateGame(g) {
   if (!g) return newGame();
   // v3: level costs changed, so a boss set under the old numbers is re-set once.
   if (!g.v || g.v < 3) g = { ...g, v: 3, boss: { loop: g.boss?.loop || 0, kills: g.boss?.kills || 0, s: null, setDay: null } };
+  // v4: starter gear. The boss is re-set so its strength is tuned with that gear on.
+  if (g.v < 4) g = { ...addStarter(g), v: 4, boss: { ...g.boss, s: null, setDay: null } };
   return g;
 }
 
@@ -282,7 +301,7 @@ export function applyRun(game, run) {
   if (run.tutorial) { g.tutorialDone = true; return g; }
   g.runs++;
   for (const it of run.loot) g.inventory.push(it);
-  for (const it of run.loot) if (!g.equipped[it.slot]) g.equipped[it.slot] = it.id;
+  for (const it of run.loot) { const cur = g.inventory.find(i => i.id === g.equipped[it.slot]); if (!cur || (cur.from === 'starter' && canEquip(it, run.ctx.stats || {}))) g.equipped[it.slot] = it.id; } // a wearable drop replaces starter kit
   if (run.result === 'bossKilled') {
     g.wins++;
     g.boss = { loop: g.boss.loop + 1, kills: (g.boss.kills || 0) + 1, s: null, setDay: null }; // the next one is set from your stats then

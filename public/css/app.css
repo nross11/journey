@@ -198,7 +198,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 /* ---------- sign-in ---------- */
 .signin{max-width:420px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:calc(var(--sat) + 24px) var(--gutter) calc(var(--sab) + 24px);text-align:center}
 .signin h1{font-size:44px}
-.signin .gbtn{display:flex;justify-content:center;min-height:44px}
+.signin .gbtn{display:flex;justify-content:center;min-height:44px;color-scheme:light} /* the page is color-scheme dark; a light iframe inside it gets an opaque white backdrop unless the schemes match */
 .signin .err{color:var(--bad);font-size:14px}
 
 /* ---------- battle ---------- */
@@ -601,6 +601,7 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
   box-shadow:inset 0 0 0 3px rgba(0,0,0,.22),inset 0 0 0 4px rgba(214,170,98,.2),0 6px 14px rgba(0,0,0,.45)}
 .doll::after{content:"";position:absolute;inset:7px;border-radius:10px;border:1.5px dashed rgba(230,196,140,.24);pointer-events:none}
 .doll .col{position:relative;z-index:1;display:grid;gap:14px;justify-items:center}
+.doll .col.pair{gap:44px} /* two sockets sit level with the gaps between the three opposite */
 .doll .stage{position:relative;z-index:1;height:300px;border-radius:12px;min-width:0}
 .sock{position:relative;width:66px;display:grid;justify-items:center;gap:3px;padding:0;background:none;border:0;color:var(--muted)}
 .sock .si,.gpick .si,.gsheet-head .si{display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 35%,#2a1d15,#140d09);border:1px solid #0b0705}
@@ -608,7 +609,6 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .sock .si svg{width:30px;height:30px;color:var(--sc);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--sc) 50%,transparent))}
 .sock.empty .si svg{color:#5a4535;filter:none}
 .sock.empty .si{box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 0 0 2px #4a3526,0 0 0 3px #1a110b}
-.sock.bag .si svg{color:var(--brass-2);filter:none}
 .sock small{font:700 11px/1.1 var(--body);color:var(--parch);white-space:nowrap}
 .sock.empty small{color:var(--faint);font-weight:500}
 .sock.sel .si{box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 0 0 2px var(--brass-2),0 0 0 3px #1a110b,0 0 16px rgba(255,200,110,.6)}

@@ -38,7 +38,7 @@ function draw(app, root) {
     <div style="margin-top:18px">${body}</div>
     <div class="foot">${st.step > 0 ? '<button class="btn" id="back">Back</button>' : ''}<button class="btn primary" id="next" ${canNext ? '' : 'disabled'}>${nextLabel}</button></div></div>`;
 
-  if (cur === 'hero') { if (Stage.mount(root.querySelector('#obstage'), 'hero')) Stage.setHero(Stage.lookFromSeed(store.settings.look.seed), {}); }
+  if (cur === 'hero') { if (Stage.mount(root.querySelector('#obstage'), 'hero')) Stage.setHero(Stage.lookFromSeed(store.settings.look.seed), app.gear()); }
   else Stage.unmount();
 
   const rerender = () => render(app, root);

@@ -130,14 +130,17 @@ async function enter(user) {
 // Preview builds only: wipe this device's Journey data and go back to the sign-in screen (zero state).
 export async function startFresh() {
   if (!app.config.preview) return;
+  signingOut = true;
   try { if (!isGuest()) await api('/api/logout', { method: 'POST', body: {} }); } catch { /* offline: local wipe still works */ }
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('journey:')) localStorage.removeItem(k); } catch { /* storage blocked */ }
   location.reload();
 }
 
+let signingOut = false; // a sync that 401s mid sign-out isn't an expired session
 export async function signOut() {
+  signingOut = true;
+  setLastUser(null); // first, so other open tabs see it was deliberate
   try { if (!isGuest()) { await Push.unsubscribe(app); await api('/api/logout', { method: 'POST', body: {} }); } } catch { /* offline: local sign-out still works */ }
-  setLastUser(null);
   location.reload();
 }
 
@@ -160,7 +163,7 @@ async function boot() {
   }
 }
 
-onChange(() => { if (store.user && !app.battle) { if (store.syncState === 'signedOut') signInScreen('You were signed out. Please sign in again.'); else render(); } });
+onChange(() => { if (store.user && !app.battle) { if (store.syncState === 'signedOut') { signInScreen(signingOut || !lastUser() ? '' : 'You were signed out. Please sign in again.'); } else render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && store.user) { if (!isGuest()) sync(); render(); } });
 window.addEventListener('online', () => { if (store.user && !isGuest()) sync(); });
 

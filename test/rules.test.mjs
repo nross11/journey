@@ -163,11 +163,11 @@ test('the boss is tuned to be beatable after one on-track week, at full health e
   while (!run.over && guard++ < 500) { if (run.phase === 'between') { advance(run); continue; } act(run, 'attack'); }
   assert.ok(['dead', 'bossKilled'].includes(run.result));
   const g2 = applyRun(game, run);
-  if (run.result === 'dead') { assert.equal(g2.inventory.length, 0); assert.equal(g2.boss.s, sc); }
-  else { assert.equal(g2.inventory.length, 1); assert.equal(g2.boss.loop, 1); assert.equal(g2.boss.s, null); }
+  if (run.result === 'dead') { assert.equal(g2.inventory.length, 5); assert.equal(g2.boss.s, sc); }
+  else { assert.equal(g2.inventory.length, 6); assert.equal(g2.boss.loop, 1); assert.equal(g2.boss.s, null); }
 });
 
 test('old saves drop saved boss damage', () => {
   const g = migrateGame({ boss: { loop: 1, dmg: 0.6, unitsAtStart: 3, kills: 1 }, inventory: [], equipped: {}, runs: 4, wins: 1, tutorialDone: true });
-  assert.equal(g.v, 3); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
+  assert.equal(g.v, 4); assert.equal(g.inventory.length, 5); assert.equal(Object.keys(g.equipped).length, 5); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
 });

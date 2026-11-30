@@ -13,7 +13,6 @@ const GEAR_ICON = {
   hands: g24('<path d="M7 21v-6L5 11c-.5-1 .8-2 1.6-1.2L8 11V4.5a1.2 1.2 0 012.4 0V10h.6V3.3a1.2 1.2 0 012.4 0V10h.6V4.3a1.2 1.2 0 012.4 0V11h.6V7a1.2 1.2 0 012.4 0v8l-2 6z"/>'),
   feet: g24('<path d="M7 3h6v9l6 3c1 .5 1.5 1.3 1.5 2.3V20H7z"/><rect x="5.5" y="20" width="16" height="1.8" rx=".9"/>'),
   weapon: g24('<path d="M12 1.5l1.6 2.2v11.3h-3.2V3.7z"/><path d="M7 15h10v2H7z"/><rect x="11" y="17" width="2" height="4"/><circle cx="12" cy="22" r="1.3"/>'),
-  bag: g24('<path d="M9 4h6l-1.5 3h-3zM6 9c1-1.5 3-2 6-2s5 .5 6 2c1.5 2.5 2 6 1.5 9-.3 2-1.8 3-3.5 3H8c-1.7 0-3.2-1-3.5-3C4 15 4.5 11.5 6 9z"/>'),
   none: g24('<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 17.5l11-11" stroke="currentColor" stroke-width="2"/>'),
 };
 const worn = (g, slot) => g.inventory.find(i => i.id === g.equipped[slot]);
@@ -27,13 +26,12 @@ function socket(slot, g) {
 
 export function html(app) {
   const st = app.result.stats, g = store.game;
-  const p = playerFrom(st, g), bag = bagOf(g);
+  const p = playerFrom(st, g);
   let out = `<div class="topbar"><h1>Your hero</h1></div>
   <section class="doll">
-    <div class="col">${socket('head', g)}${socket('body', g)}${socket('hands', g)}</div>
+    <div class="col">${socket('head', g)}${socket('body', g)}${socket('feet', g)}</div>
     <div class="stage" id="herostage"></div>
-    <div class="col">${socket('weapon', g)}${socket('feet', g)}
-      <button class="sock bag" data-slot="bag" aria-label="Bag: ${bag.length} items"><span class="si">${GEAR_ICON.bag}</span><small>Bag ${bag.length}</small></button></div>
+    <div class="col pair">${socket('weapon', g)}${socket('hands', g)}</div>
   </section>
   <div class="chips" style="justify-content:center;margin-top:12px">
     <span class="chip">Level ${st.charLevel}</span><span class="chip tnum">${p.maxHP} HP</span><span class="chip tnum">${p.atk.toFixed(0)} attack</span>${p.agi ? `<span class="chip tnum">${Math.round(p.dodge * 100)}% dodge</span>` : ""}
@@ -64,21 +62,15 @@ function pickerHtml(app, slot) {
   const row = (it, wornNow) => {
     const ok = canEquip(it, st);
     return `<div class="gpick ${wornNow ? 'on' : ''}" style="--sc:var(--${it.stat})"><span class="si">${GEAR_ICON[it.slot]}</span>
-      <div><b>${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}${slot === 'bag' ? ` · ${SLOT_NAME[it.slot]}` : ''}</small></div>
+      <div><b>${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}</small></div>
       ${wornNow ? '<span class="tag">Worn</span>' : `<button class="btn ${ok ? 'primary' : ''}" data-wear="${it.id}" ${ok ? '' : 'disabled'}>${ok ? 'Wear' : 'Locked'}</button>`}</div>`;
   };
-  let rows = '';
-  if (slot === 'bag') {
-    const bag = bagOf(g);
-    rows = bag.length ? bag.slice().reverse().map(it => row(it, false)).join('') : `<p class="muted small" style="margin:4px 0">Empty</p>`;
-  } else {
-    const cur = worn(g, slot), others = bagOf(g).filter(i => i.slot === slot);
-    rows = (cur ? row(cur, true) : '') + others.slice().reverse().map(it => row(it, false)).join('');
-    if (cur) rows += `<div class="gpick none"><span class="si">${GEAR_ICON.none}</span><div><b>Nothing</b><small>Take it off</small></div><button class="btn" data-off="${slot}">Remove</button></div>`;
-    if (!cur && !others.length) rows = `<p class="muted small" style="margin:4px 0">Nothing yet</p>`;
-  }
-  return `<div class="gsheet" role="dialog" aria-label="${slot === 'bag' ? 'Bag' : SLOT_NAME[slot]}">
-    <div class="gsheet-head"><span class="si">${GEAR_ICON[slot]}</span><h2>${slot === 'bag' ? 'Bag' : SLOT_NAME[slot]}</h2><button class="iconbtn" data-pclose aria-label="Close">✕</button></div>
+  const cur = worn(g, slot), others = bagOf(g).filter(i => i.slot === slot);
+  let rows = (cur ? row(cur, true) : '') + others.slice().reverse().map(it => row(it, false)).join('');
+  if (cur) rows += `<div class="gpick none"><span class="si">${GEAR_ICON.none}</span><div><b>Nothing</b><small>Take it off</small></div><button class="btn" data-off="${slot}">Remove</button></div>`;
+  if (!cur && !others.length) rows = `<p class="muted small" style="margin:4px 0">Nothing yet</p>`;
+  return `<div class="gsheet" role="dialog" aria-label="${SLOT_NAME[slot]}">
+    <div class="gsheet-head"><span class="si">${GEAR_ICON[slot]}</span><h2>${SLOT_NAME[slot]}</h2><button class="iconbtn" data-pclose aria-label="Close">✕</button></div>
     <div class="gsheet-list">${rows}</div></div>`;
 }
 export function closePicker() { pickEl?.remove(); pickEl = null; pickSlot = null; document.querySelectorAll('.sock.sel').forEach(b => b.classList.remove('sel')); }
