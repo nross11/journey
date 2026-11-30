@@ -442,6 +442,7 @@ export function mount(el,m){
   host=el;mode=m;el.prepend(renderer.domElement);
   if(ro)ro.disconnect();ro=new ResizeObserver(resize);ro.observe(el);resize();
   enemyLayer.visible=m==='battle';
+  heroBody.position.set(0,0,0);heroBody.rotation.set(0,0,0); // a fall from the last run must not carry into the next
   if(m!=='battle'){for(const e of enemies)disposeGroup(e.root);enemies.length=0;heroRoot.rotation.y=.62;heroBody.position.set(0,0,0);heroBody.rotation.set(0,0,0);}
   dragYaw=0;
   if(!running){running=true;clock.getDelta();requestAnimationFrame(frame);}

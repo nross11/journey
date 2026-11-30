@@ -1,7 +1,7 @@
 // The run screen: voxel diorama on top, actions below. Trash packs, then Gristle.
 import { store, setGame } from './store.js';
 import { startRun, act, advance, applyRun, availableActions, alive, intentOf, playerFirst, bossName } from './combat.js';
-import { esc, icon } from './ui.js';
+import { esc } from './ui.js';
 import * as Stage from './voxel.js';
 
 let B = null; // { app, run, target, busy, applied, raf }
@@ -15,7 +15,7 @@ export function open(app, opts = {}) {
   const root = document.getElementById('app');
   root.innerHTML = `<div class="battle" id="battle">
     <div class="stage" id="bstage"><div class="etags" id="etags"></div><div class="etags-row" id="etagrow"></div>
-      <div class="bhud"><div class="where" id="where"></div><button class="iconbtn" id="bclose" aria-label="Leave the run">${icon('close')}</button></div>
+      <div class="bhud"><div class="where" id="where"></div><button class="btn retreat" id="bclose">Retreat</button></div>
     </div>
     <div class="bpanel"><div class="bpanel-inner" id="bpanel"></div></div></div>`;
   document.body.style.overflow = 'hidden';
@@ -84,6 +84,7 @@ function draw() {
   const bars = `<div class="pbars"><div class="pbar"><i style="width:${(p.hp / p.maxHP * 100).toFixed(1)}%"></i></div><span class="tnum">${p.hp} / ${p.maxHP} HP</span>
     <div class="pbar en">${Array.from({ length: p.maxEn }, (_, i) => `<span class="${i < p.en ? 'on' : ''}"></span>`).join('')}</div><span class="tnum">${p.en} energy</span></div>`;
   const panel = document.getElementById('bpanel');
+  document.getElementById('bclose')?.classList.toggle('hidden', !!run.over); // the result screen has its own Done
   if (run.over) { panel.innerHTML = bars + resultHtml(); bindResult(panel); return; }
   if (run.phase === 'between') {
     const nextBoss = run.packIndex + 1 >= run.packs.length;

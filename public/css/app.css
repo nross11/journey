@@ -628,3 +628,4 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .gpick.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 .gpick .tag{font:700 12px var(--body);color:var(--brass-2);letter-spacing:.08em;text-transform:uppercase}
 .gpick .btn{height:38px}
+.bhud .retreat{pointer-events:auto;height:40px;padding:0 14px;font-size:14px;background:linear-gradient(180deg,rgba(79,56,40,.92),rgba(51,36,26,.92))}
