@@ -578,3 +578,20 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .badgerow.sm .shield .ico{display:none}
 .badgerow.sm .shield .abbr{font-size:17px;transform:translateY(-12px)}
 .statchip{text-shadow:none}
+.badgerow .badge[data-btip]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.badgerow.lg .badge b.bon{font-size:18px}
+.badgerow.lg .badge.iron b.bon{color:var(--faint)}
+.badgerow.lg .badge > small{font-size:12.5px}
+/* Journal: shields hang from the full-set banner on short chains in their own metal */
+.badgerow.hang{margin:6px 0 16px}
+.badgerow.hang .ribbon{margin:0 26px;cursor:pointer;z-index:2}
+.badgerow.hang .ribbon.dim span{background:linear-gradient(180deg,#6e4a44,#553532 45%,#432828 100%);color:#d9c3a0;border-top-color:#8a6a3a;border-bottom-color:#6e5230}
+.badgerow.hang .ribbon.dim .tail{background:linear-gradient(180deg,#4e302d,#38211f);border-color:#6e5230}
+.badgerow.hang .ribbon.dim .tail::after{background:#221413}
+.badgerow.hang .badges{margin-top:-2px}
+.badgerow.hang .badge{padding-top:18px}
+.badgerow.hang .badge::before{content:"";position:absolute;top:0;left:50%;width:6px;height:22px;margin-left:-3px;z-index:-1;
+  background:radial-gradient(ellipse 2.4px 3.6px at 3px 3.5px,transparent 1.2px,var(--metal-hi) 1.4px,var(--metal) 2.4px,transparent 2.7px) 0 0/6px 6.5px repeat-y;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.badgerow.hang .badge .glow{top:56px}
+.badgerow.hang .badge b.bon small{font:700 11px var(--body);color:inherit;opacity:.85;margin-left:1px}
+.badgerow.hang .ribbon span{font-size:12.5px;letter-spacing:.12em}

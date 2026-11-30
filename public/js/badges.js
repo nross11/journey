@@ -1,7 +1,7 @@
 // Streak badges: one shield per tracked habit. The metal is the habit's XP multiplier tier,
-// a chain links them in the weakest badge's metal, and a banner unfurls when every habit is on track.
+// a chain links them in the weakest badge's metal, and a banner shows the full-set streak (weeks in a row with every target hit).
 import { store } from './store.js';
-import { HABITS, isActive, streakMult, T } from './rules.js';
+import { HABITS, isActive, streakMult, T, STAT_NAME } from './rules.js';
 import { weekStart, todayStr } from './dates.js';
 import { esc, fmt } from './ui.js';
 
@@ -71,24 +71,30 @@ export function badgeRow(app, size = 'sm') {
     return { h, H, streak, tier, pct: Math.round((streakMult(streak) - 1) * 100) };
   });
   const chain = METALS[Math.min(...items.map(i => i.tier))];
-  const all = !W.complete && W.perfectSoFar;
+  const fullSet = W.fullSetShown ?? r.perfect ?? 0;
+  const all = fullSet > 0;
   const phase = Date.now() % 24000; // keeps the gold glow's slow turn continuous across re-renders
   const cellList = items.map(({ h, H, streak, tier, pct }) => {
     const [a, b] = progress(h, H);
     const label = `${h.name}: ${streak} week streak, ${METALS[tier]}${pct ? `, +${pct}% XP` : ''}`;
-    const tip = `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP` : 'no bonus yet'}</span><span>This week ${esc(a)} ${esc(b)}</span>`;
-    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat});--ph:-${phase}ms" ${big ? 'role="img"' : `role="button" tabindex="0" data-btip="${esc(tip)}"`} aria-label="${esc(label)}">
+    const tip = big
+      ? `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP on ${STAT_NAME[h.stat]}` : 'no bonus yet'}</span><span>Target: ${esc(targetLabel(h, H))}</span>`
+      : `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP` : 'no bonus yet'}</span><span>This week ${esc(a)} ${esc(b)}</span>`;
+    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat});--ph:-${phase}ms" role="button" tabindex="0" data-btip="${esc(tip)}" aria-label="${esc(label)}">
       <i class="glow" aria-hidden="true"></i>${shield(h, streak, tier, big)}
-      ${big ? `<b class="tnum">${streak}<small>${streak === 1 ? 'wk' : 'wks'}</small></b><small>${esc(targetLabel(h, H))}</small>` : `<span class="sn tnum">${streak}</span>`}
+      ${big ? `<b class="bon tnum">+${pct}%<small> XP</small></b><small>${esc(h.short)}</small>` : `<span class="sn tnum">${streak}</span>`}
     </div>`;
   });
   // Small row: shields sit close, left-aligned, with a chain drooping between each pair.
   const link = `<svg class="link ${chain}" viewBox="0 0 22 20" aria-hidden="true"><path class="ln-back" d="M0 3Q11 27 22 3"/><path class="ln" d="M0 3Q11 27 22 3"/></svg>`;
   const cells = big ? cellList.join('') : cellList.join(link);
-  return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
-    ${big ? `<div class="chain ${chain}" aria-hidden="true"></div>` : ''}
+  if (!big) return `<div class="badgerow sm">${DEFS}<div class="badges" style="--n:${items.length}">${cells}</div></div>`;
+  // Journal: the shields hang from a cloth banner that carries the full-set streak (weeks in a row with every target hit).
+  const fb = all ? Math.round(T.allOnTrackBonus * 100) : 0, wk = `${fullSet} ${fullSet === 1 ? 'wk' : 'wks'}`;
+  const btip = `<b>Full set</b><span>${wk} in a row with every target hit</span><span>${fb ? `+${fb}% XP on everything` : `+${Math.round(T.allOnTrackBonus * 100)}% XP on everything once every target is hit`}</span>`;
+  return `<div class="badgerow lg hang">${DEFS}
+    <div class="ribbon${all ? '' : ' dim'}${ribbonSeen(ws) ? ' still' : ''}" role="button" tabindex="0" data-btip="${esc(btip)}" aria-label="Full set: ${wk}, +${fb}% XP"><i class="tail l"></i><i class="tail r"></i><span>Full set · ${wk} · +${fb}% XP</span></div>
     <div class="badges" style="--n:${items.length}">${cells}</div>
-    ${all && big ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><i class="tail l"></i><i class="tail r"></i><span>Streak bonus +${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;
 }
 

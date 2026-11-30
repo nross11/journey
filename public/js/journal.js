@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { HABITS, HABIT, STATS, STAT_NAME, STAT_HABIT, isActive } from './rules.js';
 import { addDays, weekStart, shortDate, todayStr } from './dates.js';
 import { esc, fmt, statVar } from './ui.js';
-import { badgeRow } from './badges.js';
+import { badgeRow, bindBadges } from './badges.js';
 
 const WEEKS = 13;
 
@@ -80,6 +80,7 @@ function barPath(x, base, w, h) { // rounded top only, anchored to the baseline
 }
 
 export function bind(app, el) {
+  bindBadges(el);
   el.querySelectorAll('[data-tip]').forEach(t => {
     const show = () => { const out = t.closest('.hcard').querySelector('.tip-out'); out.textContent = t.dataset.tip; };
     t.addEventListener('pointerenter', show);

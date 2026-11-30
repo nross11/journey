@@ -50,7 +50,7 @@ export const T = {
   calWeeklyBonus: 50,
   drinkWeeklyXP: 60,
   streakStep: 0.10, streakCap: 0.50,
-  allOnTrackBonus: 0.10, // a finished week with every target hit earns +10% on all of that week's XP
+  allOnTrackBonus: 0.10, // full set: a finished week with every target hit earns +10% on all of that week's XP
   avgMinLoggedDays: 4, // steps/calorie weekly average needs at least this many logged days
   restWeekMinDays: 4, // a week with this many rest days counts as a rest week
   freezeWeeksPerYear: 4,
@@ -287,6 +287,8 @@ export function compute(settings, logs, today) {
         H.streakShown = (streak[h.id] || 0) + (H.kind === 'days' && H.hit ? 1 : 0);
       }
       W.perfectSoFar = allHit;
+      // Full-set streak as shown: finished full-set weeks in a row, plus this week once every target is already hit.
+      W.fullSetShown = perfect + (active.length && active.every(h => W.habits[h.id].hit) ? 1 : 0);
     }
     W.levels = Object.fromEntries(STATS.map(s => [s, levelInfo(xp[s]).level]));
     weeks.push(W);
