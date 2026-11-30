@@ -175,8 +175,8 @@ function resultHtml() {
   const loot = lootHtml(run.loot);
   const again = '<div class="rowbtns" style="justify-content:center"><button class="btn primary big" id="again">Start another run</button><button class="btn big" id="done">Done</button></div>';
   switch (run.result) {
-    case 'tutorial': return `<div class="result"><h2>First win!</h2><p>That's the loop: log real habits, grow stats, come back and fight. Gristle the Boar King is waiting.</p><button class="btn primary big wide" id="done">Done</button></div>`;
-    case 'dead': return `<div class="result"><h2>You fell</h2><p>No harm done. ${run.phase === 'boss' ? `${esc(name)} is back to full health next run. ` : ''}Every habit you log makes you stronger for the next try.</p>${again}</div>`;
+    case 'tutorial': return `<div class="result"><h2>First win!</h2><p>Gristle the Boar King awaits.</p><button class="btn primary big wide" id="done">Done</button></div>`;
+    case 'dead': return `<div class="result"><h2>You fell</h2>${again}</div>`;
     case 'bossKilled': return `<div class="result"><h2>${esc(name)} is beaten!</h2><p>He'll be back stronger as ${esc(bossName(run.ctx.game.boss.loop + 1))}.</p>${loot}${again}</div>`;
   }
   return again;

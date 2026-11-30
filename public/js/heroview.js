@@ -42,7 +42,7 @@ export function html(app) {
   <div class="statlist">`;
   for (const s of STATS) {
     const x = st[s], sk = SKILLS[s], rank = x.tracked ? skillRank(x.level) : 0;
-    const skillTxt = !x.tracked ? `Not tracked. Track ${HABIT[STAT_HABIT[s]].name.toLowerCase()} to grow it.`
+    const skillTxt = !x.tracked ? "Not tracked"
       : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks at level ${SKILL_UNLOCK}.`;
     out += `<div class="statline ${x.tracked ? '' : 'off'}" style="${statVar(s)}" data-tree="${s}" role="button" tabindex="0" aria-label="${STAT_NAME[s]} growth tree">
       <span class="statchip" style="text-align:center">${s}</span>
@@ -51,7 +51,7 @@ export function html(app) {
         <div class="small muted" style="margin-top:4px">${esc(skillTxt)}</div></div>
       <span class="lv tnum">${x.level}<small>›</small></span></div>`;
   }
-  out += `</div><p class="small faint">Tap a stat to see what every level gives. Character level is the average of the stats you track. Numbers are first guesses to tune while testing.</p>`;
+  out += `</div>`;
   out += `<div class="section-title">Boss</div><div class="group"><h2>${esc(bossName(g.boss.loop))}</h2>
     <p class="muted small" style="margin:0">Defeated ${g.boss.kills || 0} time${g.boss.kills === 1 ? '' : 's'}. ${g.runs} run${g.runs === 1 ? '' : 's'} played.</p></div>`;
   return out;
@@ -70,12 +70,12 @@ function pickerHtml(app, slot) {
   let rows = '';
   if (slot === 'bag') {
     const bag = bagOf(g);
-    rows = bag.length ? bag.slice().reverse().map(it => row(it, false)).join('') : `<p class="muted small" style="margin:4px 0">Gear drops only when you beat a boss: one piece each time.</p>`;
+    rows = bag.length ? bag.slice().reverse().map(it => row(it, false)).join('') : `<p class="muted small" style="margin:4px 0">Empty</p>`;
   } else {
     const cur = worn(g, slot), others = bagOf(g).filter(i => i.slot === slot);
     rows = (cur ? row(cur, true) : '') + others.slice().reverse().map(it => row(it, false)).join('');
     if (cur) rows += `<div class="gpick none"><span class="si">${GEAR_ICON.none}</span><div><b>Nothing</b><small>Take it off</small></div><button class="btn" data-off="${slot}">Remove</button></div>`;
-    if (!cur && !others.length) rows = `<p class="muted small" style="margin:4px 0">No ${SLOT_NAME[slot].toLowerCase()} gear yet. Gear drops only when you beat a boss.</p>`;
+    if (!cur && !others.length) rows = `<p class="muted small" style="margin:4px 0">Nothing yet</p>`;
   }
   return `<div class="gsheet" role="dialog" aria-label="${slot === 'bag' ? 'Bag' : SLOT_NAME[slot]}">
     <div class="gsheet-head"><span class="si">${GEAR_ICON[slot]}</span><h2>${slot === 'bag' ? 'Bag' : SLOT_NAME[slot]}</h2><button class="iconbtn" data-pclose aria-label="Close">✕</button></div>
@@ -128,8 +128,8 @@ function treeHtml(app, s) {
   }
   return `<div class="sheet-bg" data-close></div><section class="sheet" role="dialog" aria-label="${STAT_NAME[s]} growth tree" style="${statVar(s)}">
     <div class="sheet-head"><span class="statchip">${s}</span><h2>${STAT_NAME[s]}</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>
-    <p class="muted small" style="margin:0 0 4px">${esc(E.what)}. Every level is +${Math.round(TUNE.perLevel * 100)}%. Grows from ${esc(HABIT[STAT_HABIT[s]].name.toLowerCase())}: 60 XP a level.</p>
-    ${x.tracked ? '' : `<p class="small" style="color:var(--warn);margin:0 0 4px">Not tracked, so it stays at level 1. Track ${esc(HABIT[STAT_HABIT[s]].name.toLowerCase())} in Settings to grow it.</p>`}
+    <p class="muted small" style="margin:0 0 4px">${esc(E.what)}</p>
+    ${x.tracked ? '' : `<p class="small" style="color:var(--warn);margin:0 0 4px">Not tracked</p>`}
     <ol class="tree">${rows}</ol></section>`;
 }
 function openTree(app, s) {

@@ -2,7 +2,6 @@
 import { store } from './store.js';
 import { bossName, winRate, powerLevel } from './combat.js';
 import { STATS } from './rules.js';
-import { shortDate } from './dates.js';
 import { esc } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -12,7 +11,6 @@ export function html(app) {
     <div class="stage preview" id="bview"></div>`;
   if (!g.tutorialDone) {
     return out + `<section class="runcard"><h2>Your first fight</h2>
-      <p class="muted small">A quick tutorial fight against a lone boarling to learn the basics: attack, guard and skills.</p>
       <button class="btn primary big wide" data-run="tutorial">Play the tutorial fight</button></section>`;
   }
   const odds = g.boss.s ? oddsNow(app) : null;
@@ -20,11 +18,9 @@ export function html(app) {
   const word = pct == null ? '' : pct >= 60 ? 'Good odds' : pct >= 35 ? 'A fair chance' : pct >= 10 ? 'Long odds' : 'Not yet';
   out += `<section class="runcard">
     <h2>${esc(bossName(g.boss.loop))}</h2>
-    ${pct == null ? '' : `<div class="boss"><span>Your odds today</span><span><b class="tnum">${pct < 5 ? "under 5%" : `about ${pct}%`}</b> · ${word}</span></div>
+    ${pct == null ? '' : `<div class="boss"><span>Your odds</span><b>${word}</b></div>
     <div class="bossbar" aria-hidden="true"><div class="odds" style="width:${Math.max(2, pct)}%"></div></div>`}
-    <p class="muted small" style="margin:-4px 0 12px">He's set to be beatable after one full on-track week of your habits${g.boss.setDay ? ` (set ${esc(shortDate(g.boss.setDay))})` : ''}. He's back to full health every run, so the way to beat him is to get stronger.</p>
     <button class="btn primary big wide" data-run="run">Start a run</button>
-    <p class="small faint" style="margin:10px 0 0">A run is 1 to 3 boar packs, then ${esc(bossName(g.boss.loop))}. Gear only drops when you beat him. Odds are an estimate from simulated fights.</p>
   </section>`;
   return out;
 }

@@ -26,7 +26,7 @@ export function html(app) {
     if (on) out += habitEditor(s, h, ws, next);
     out += `<div class="hr"></div></div>`;
   }
-  out += `<p class="small faint" style="margin:0">Target changes start next Monday (${esc(shortDate(next))}), all at the same time. This week keeps the targets it started with.</p></section>`;
+  out += `</section>`;
 
   // Rest mode
   const rest = currentRest(s, T);
@@ -35,11 +35,10 @@ export function html(app) {
   if (rest) {
     out += `<p style="margin:0 0 10px">Resting since ${esc(shortDate(rest.start))}${rest.end ? `, until ${esc(shortDate(rest.end))}` : ', no end date'}.</p><button class="btn primary" id="endrest">End rest today</button>`;
   } else {
-    out += `<p class="muted small" style="margin:0 0 10px">While resting: no decay, streaks are frozen, logs earn no XP, reminders stop. Runs still work.</p>
-      <div class="field"><label for="restend">Rest until (leave empty for no end date)</label><input type="date" id="restend" min="${T}"></div>
+    out += `      <div class="field"><label for="restend">Rest until (leave empty for no end date)</label><input type="date" id="restend" min="${T}"></div>
       <button class="btn primary" id="startrest">Start resting today</button>`;
   }
-  out += `<p class="small faint" style="margin:10px 0 0">Streak freezes used this year: ${used} of ${TUNE.freezeWeeksPerYear} weeks. Decay pauses for as long as you rest.</p></section>`;
+  out += `<p class="small faint" style="margin:10px 0 0">Streak freezes used this year: ${used} of ${TUNE.freezeWeeksPerYear}</p></section>`;
 
   out += Push.settingsHtml(app);
 
@@ -51,7 +50,7 @@ export function html(app) {
     <p style="margin:0 0 10px">${isGuest() ? 'Using Journey without an account. Data stays on this device.' : `Signed in as ${esc(store.user.email || store.user.name || '')}.`}</p>
     ${isGuest() ? '' : `<p class="small muted" style="margin:0 0 10px">Sync: ${esc({ ok: 'up to date', offline: 'offline, will retry', error: 'last sync failed, will retry', idle: 'waiting', signedOut: 'signed out' }[store.syncState] || store.syncState)}</p>`}
     <div class="rowbtns"><button class="btn" id="export">Download my data</button><button class="btn" id="signout">${isGuest() ? 'Sign in' : 'Sign out'}</button>${app.config.preview ? '<button class="btn" id="fresh">Start fresh</button>' : ''}</div></section>
-    <p class="small faint">Journey prototype. XP, levels, decay and combat numbers are first guesses to tune while testing.</p>`;
+    `;
   return out;
 }
 
