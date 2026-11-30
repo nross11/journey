@@ -300,7 +300,7 @@ let renderer,scene,camera,hemi,sun,rim,clock,motes,moteGeo,forest,heroRoot,heroB
 let host=null,mode='portrait',running=false,aspect=1,ro=null;
 let yaw=0,pitch=.25,dist=3.2,dragYaw=0,lastTouch=0;
 const enemies=[];const tweens=[];const fx=[];
-const SLOT_POS={1:[[2.8,-.6]],2:[[2.45,-1.35],[3.15,.25]],3:[[2.3,-1.6],[3.2,-.4],[2.6,.7]]};
+const SLOT_POS={1:[[3.4,-.8]],2:[[3.0,-1.7],[3.8,.3]],3:[[2.8,-2.0],[3.9,-.5],[3.2,.9]]};
 
 export function available(){return !!window.THREE;}
 
@@ -316,7 +316,7 @@ function init(){
   camera=new THREE.PerspectiveCamera(36,1,.1,100);
   hemi=new THREE.HemisphereLight(0x8aa2aa,0x33281e,.68);scene.add(hemi);
   sun=new THREE.DirectionalLight(0xffb070,.92);sun.position.set(5,4,2);sun.castShadow=true;
-  sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-4.5,right:4.5,top:4.5,bottom:-4.5,near:1,far:22});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
+  sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:24});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
   sun.target.position.set(1,0,-.3);scene.add(sun,sun.target);
   rim=new THREE.DirectionalLight(0x5f8a78,.45);rim.position.set(-4,3,-5);scene.add(rim);
   scene.fog=new THREE.FogExp2(0x223029,.035);
@@ -335,29 +335,25 @@ function init(){
 
 const TS=.2,TC={x:1.3,z:-.3};
 function buildTerrain(){
-  const m=V();const {S}=kit(m);const R=15;
-  for(let x=-18;x<=18;x++)for(let z=-18;z<=18;z++){
-    const r=Math.hypot(x,z*1.08);const edge=R+(hash(x,0,z)-.5)*2.4+Math.sin(Math.atan2(z,x)*3)*0.8;
-    if(r>edge)continue;
-    const depth=Math.floor(2+(edge-r)*.75+hash(x,7,z)*2.5);
-    for(let d=1;d<=depth;d++){
-      const y=-d;let c;
-      if(d===1)c=r>edge-1.3?0x7d7a4f:[0x6f7f4e,0x67774a,0x76854f,0x60704a][Math.floor(hash(x,2,z)*4)];
-      else if(d<=3)c=hash(x,y,z)>.5?0x6e5541:0x775c45;
-      else c=(d%3===0)?0x55525c:(hash(x,y,z)>.5?0x5f5c66:0x67646e);
-      S(x,y,z,c);
-    }
-    if(r>edge-3.5&&r<edge-.5&&hash(x,9,z)>.93)S(x,0,z,0x67774a);
+  // A wide meadow: voxel ground well past the edges of the view, then a flat plane out to the fog, so there is no island edge.
+  const m=V();const {S}=kit(m);const R=44;
+  for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){
+    if(Math.hypot(x,z)>R+(hash(x,0,z)-.5)*4)continue;
+    S(x,-1,z,[0x6f7f4e,0x67774a,0x76854f,0x60704a][Math.floor(hash(x,2,z)*4)]);
+    if(hash(x,9,z)>.965)S(x,0,z,0x67774a);
   }
-  for(let x=-6;x<=-3;x++)for(let z=-12;z<=-9;z++)S(x,0,z,0x7b7682);
-  for(let x=-5;x<=-4;x++)for(let z=-11;z<=-10;z++)for(let y=1;y<=7;y++){if(y>=6&&hash(x,y,z)>.45)continue;S(x,y,z,y%3===0?0x6e6a75:0x85808a);}
-  S(-5,4,-10,0x6f7f4e);S(-4,2,-11,0x6f7f4e);
+  { const ox=-5,oz=-7; // standing stone, back left of the fight
+  for(let x=-6;x<=-3;x++)for(let z=-12;z<=-9;z++)S(x+ox,0,z+oz,0x7b7682);
+  for(let x=-5;x<=-4;x++)for(let z=-11;z<=-10;z++)for(let y=1;y<=7;y++){if(y>=6&&hash(x,y,z)>.45)continue;S(x+ox,y,z+oz,y%3===0?0x6e6a75:0x85808a);}
+  S(-5+ox,4,-10+oz,0x6f7f4e);S(-4+ox,2,-11+oz,0x6f7f4e); }
   S(10,0,6,0x7b7682);S(11,0,6,0x85808a);S(11,1,6,0x7b7682);S(-11,0,5,0x7b7682);S(-12,0,4,0x85808a);
   const g=build(m,TS,{j:.12});g.position.set(TC.x,0,TC.z);scene.add(g);
+  const far=new THREE.Mesh(new THREE.CircleGeometry(160,48),new THREE.MeshLambertMaterial({color:new THREE.Color(0x67774a).convertSRGBToLinear()}));
+  far.rotation.x=-Math.PI/2;far.position.set(TC.x,-.012,TC.z);far.receiveShadow=true;scene.add(far);
   // grass and mushrooms
   const pm=V();const k=kit(pm);const P=.1;let n=0,i=0;
-  while(n<34&&i<400){i++;const a=hash(i,5,1)*Math.PI*2,r=Math.sqrt(hash(i,6,2))*2.7;const wx=TC.x+Math.cos(a)*r,wz=TC.z+Math.sin(a)*r;
-    if(Math.hypot(wx,wz)<.8||Math.hypot(wx-2.8,wz+.6)<1.6)continue;n++;
+  while(n<80&&i<900){i++;const a=hash(i,5,1)*Math.PI*2,r=Math.sqrt(hash(i,6,2))*6.5;const wx=TC.x+Math.cos(a)*r,wz=TC.z+Math.sin(a)*r;
+    if(Math.hypot(wx,wz)<.8||Math.hypot(wx-3.8,wz+1)<1.9)continue;n++;
     const vx=Math.round(wx/P),vz=Math.round(wz/P);
     if(hash(i,8,3)<.12){k.S(vx,0,vz,0xd8cdb3);k.S(vx,1,vz,0xd8cdb3);for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)k.S(vx+x,2,vz+z,(x===0&&z===0)?0xa86452:0x9a5a48);k.S(vx,3,vz,0x9a5a48);}
     else{const c=hash(i,9,4)>.5?0x8b9a5c:0x7a8a52;k.S(vx,0,vz,c);k.S(vx,1,vz,c);if(hash(i,1,1)>.4)k.S(vx+1,0,vz,c);}}
@@ -373,11 +369,19 @@ function buildForest(){
     for(let x=-r;x<=r;x++)for(let y=-3;y<=4;y++)for(let z=-r;z<=r;z++){const e=(x/(r+.4))**2+(y/3.8)**2+(z/(r+.4))**2;if(e>1||hash(tx+x,y*7,tz+z)>.93)continue;
       S(tx+x,cy+y,tz+z,[0x2f4a33,0x37553a,0x29402e,0x3e5f3d][Math.floor(hash(x+tx,y,z+tz)*4)]);}
   };
-  tree(-15,-6,7,4);tree(2,-16,9,5);tree(14,-9,6,4);tree(-9,-14,8,4); // back rim and sides only, never between the camera and the fight
+  tree(-17,-6,7,4);tree(2,-19,9,5);tree(20,-15,6,4);tree(-10,-16,8,4); // back rim and sides only, never between the camera and the fight
+  // deeper woods behind and to the sides, fading into the fog
+  const cx=Math.sin(.95),cz=Math.cos(.95);let placed=0;
+  for(let i=0;i<400&&placed<26;i++){
+    const a=hash(i,3,11)*Math.PI*2,r=24+hash(i,4,12)*34;const x=Math.round(Math.cos(a)*r),z=Math.round(Math.sin(a)*r);
+    const fwd=x*cx+z*cz,side=Math.abs(x*cz-z*cx);
+    if(fwd>-8&&!(side>26&&fwd<14))continue; // behind the fight, or well off to the sides
+    tree(x,z,6+Math.floor(hash(i,5,13)*6),3+Math.floor(hash(i,6,14)*3));placed++;
+  }
   const lx=-11,lz=6;
   for(let y=0;y<=9;y++)S(lx,y,lz,0x4a3628);S(lx+1,9,lz,0x4a3628);S(lx+2,9,lz,0x4a3628);
   S(lx+2,8,lz,0x2b2420);G(lx+2,7,lz,0xffb050);G(lx+2,6,lz,0xffb050);S(lx+2,5,lz,0x2b2420);halo(lx+2,6.5,lz,7,0xffa040);
-  const bx=4,bz=-7;
+  const bx=6,bz=-16;
   for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){S(bx+x,0,bz+z,0x55525c);if(x||z)S(bx+x,1,bz+z,0x67646e);}
   G(bx,1,bz,0xff8a30);G(bx,2,bz,0xffb050);G(bx+1,2,bz,0xff8a30);G(bx,2,bz-1,0xff8a30);G(bx,3,bz,0xffd080);halo(bx,2.5,bz,9,0xff8a30);
   const g=build(m,TS,{j:.12});g.position.set(TC.x,0,TC.z);forest.add(g);
@@ -388,7 +392,7 @@ function buildForest(){
 const MN=36;
 function buildMotes(){
   moteGeo=new THREE.BufferGeometry();const mp=new Float32Array(MN*3);
-  for(let i=0;i<MN;i++){mp[i*3]=TC.x+(Math.random()-.5)*7;mp[i*3+1]=Math.random()*3.2;mp[i*3+2]=TC.z+(Math.random()-.5)*6;}
+  for(let i=0;i<MN;i++){mp[i*3]=TC.x+(Math.random()-.5)*10;mp[i*3+1]=Math.random()*3.2;mp[i*3+2]=TC.z+(Math.random()-.5)*8;}
   moteGeo.setAttribute('position',new THREE.BufferAttribute(mp,3));
   motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({size:.07,map:haloTex,color:new THREE.Color(0xffa850).convertSRGBToLinear(),transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));
   scene.add(motes);
@@ -418,7 +422,7 @@ export function setEnemies(list){
                 :{a:4,b:4,c:6,cy:6,leg:1,hw:3,hl:3,tusk:3,hide:HIDES[i%2?0:3].map(h=>shade(h,1.05)),eye:0xffa04a});
     const root=new THREE.Group();const body=new THREE.Group();root.add(body);
     const sc=boss?.1:.09;const g=build(m,sc);body.add(g);
-    const p=boss?[3.4,-1.0]:pos[i];root.position.set(p[0],0,p[1]);
+    const p=boss?[4.2,-1.3]:pos[i];root.position.set(p[0],0,p[1]);
     root.rotation.y=Math.atan2(1.4-p[0],2.6-p[1]); // face between the hero and the camera so faces read
     enemyLayer.add(root);
     const top=boss?(10+7+4)*sc:(6+4+3)*sc;
@@ -429,7 +433,7 @@ export function setEnemies(list){
   aimHero();
 }
 function aimHero(){
-  let x=2.8,z=-.6;const live=enemies.filter(e=>!e.dead);
+  let x=3.4,z=-.8;const live=enemies.filter(e=>!e.dead);
   if(live.length){x=live.reduce((a,e)=>a+e.home.x,0)/live.length;z=live.reduce((a,e)=>a+e.home.z,0)/live.length;}
   heroRoot.rotation.y=Math.atan2(x,z);
 }
@@ -454,7 +458,7 @@ function resize(){if(!host)return;const w=host.clientWidth,h=host.clientHeight;i
 let tgt=null;
 function placeCamera(){
   if(mode==='battle'){
-    tgt.set(1.75,1.05,-.5);const y=.95+dragYaw,p=.34;const d=9.8*Math.max(1,1.0/aspect);
+    tgt.set(2.1,1.0,-.65);const y=.95+dragYaw,p=.3;const d=10.6*Math.max(1,1.0/aspect);
     camera.position.set(tgt.x+d*Math.cos(p)*Math.sin(y),tgt.y+d*Math.sin(p),tgt.z+d*Math.cos(p)*Math.cos(y));
   }else{
     const big=mode==='hero';tgt.set(0,big?1.15:1.35,0);const y=heroRoot.rotation.y+.35,p=big?.2:.12;const d=(big?4.6:2.6)*Math.max(1,(big?.8:1.2)/aspect);
