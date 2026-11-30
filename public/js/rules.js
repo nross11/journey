@@ -74,6 +74,13 @@ export function levelInfo(xp) {
   return { level: L, into: Math.floor(into), need, frac: need ? into / need : 1 };
 }
 
+// ---- hero name ----
+// Heroes without a chosen name (older setups) get one picked from their look seed, so it stays the same.
+export const HERO_NAMES = ['Aldric', 'Brenna', 'Corin', 'Dara', 'Edda', 'Fenn', 'Garrick', 'Hale', 'Isolde', 'Jory', 'Kestrel', 'Liora',
+  'Maren', 'Nell', 'Orrin', 'Rowan', 'Sable', 'Tamsin', 'Ulric', 'Vesna', 'Wren', 'Yara', 'Bram', 'Ilse'];
+export const heroName = s => (s?.look?.name || '').trim() || HERO_NAMES[Math.abs(s?.look?.seed || 0) % HERO_NAMES.length];
+export const NAME_MAX = 24;
+
 // ---- settings helpers ----
 export function newSettings(today) {
   return {

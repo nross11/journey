@@ -1,6 +1,6 @@
 // Settings: habits and targets, rest mode, reminders, account.
 import { store, updateSettings, isGuest, exportData } from './store.js';
-import { HABITS, RULES, ADVANCED, BASIC, isActive, paramsAt, kindAt, setParams, setTracked, currentRest, T as TUNE } from './rules.js';
+import { HABITS, RULES, ADVANCED, BASIC, isActive, paramsAt, kindAt, setParams, setTracked, currentRest, heroName, NAME_MAX, T as TUNE } from './rules.js';
 import { addDays, weekStart, todayStr, shortDate, yearOf } from './dates.js';
 import { esc, fmt, toast, statVar } from './ui.js';
 import * as Push from './push.js';
@@ -43,6 +43,9 @@ export function html(app) {
 
   out += Push.settingsHtml(app);
 
+
+  out += `<section class="group"><h2>Hero</h2>
+    <div class="field" style="margin:0"><label for="heroname">Name</label><input type="text" id="heroname" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" value="${esc(heroName(store.settings))}"></div></section>`;
 
   out += `<section class="group"><h2>Account</h2>
     <p style="margin:0 0 10px">${isGuest() ? 'Using Journey without an account. Data stays on this device.' : `Signed in as ${esc(store.user.email || store.user.name || '')}.`}</p>
@@ -89,6 +92,8 @@ function habitEditor(s, h, ws, next) {
 
 export function bind(app, el) {
   el.querySelector('#fresh')?.addEventListener('click', () => startFresh());
+  const nm = el.querySelector('#heroname');
+  if (nm) nm.onchange = () => { const v = nm.value.trim(); updateSettings(s => { s.look = { ...s.look, name: v }; }); if (!v) nm.value = heroName(store.settings); };
   const T = todayStr(), ws = weekStart(T);
   el.querySelectorAll('[data-track]').forEach(i => i.onchange = () => {
     const on = i.checked, id = i.dataset.track;

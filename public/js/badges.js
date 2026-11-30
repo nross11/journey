@@ -51,7 +51,7 @@ export function badgeRow(app, size = 'sm') {
   });
   const chain = METALS[Math.min(...items.map(i => i.tier))];
   const all = !W.complete && W.perfectSoFar;
-  const cells = items.map(({ h, H, streak, tier, pct }) => {
+  const cellList = items.map(({ h, H, streak, tier, pct }) => {
     const [a, b] = progress(h, H);
     const label = `${h.name}: ${streak} week streak, ${METALS[tier]}${pct ? `, +${pct}% XP` : ''}`;
     const tip = `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP` : 'no bonus yet'}</span><span>This week ${esc(a)} ${esc(b)}</span>`;
@@ -59,9 +59,12 @@ export function badgeRow(app, size = 'sm') {
       ${shield(h, streak, tier, big)}
       ${big ? `<span class="pct">${pct ? `+${pct}%` : ''}</span><b class="tnum">${esc(a)}</b><small>${esc(b)}</small>` : `<span class="sn tnum">${streak}</span>`}
     </div>`;
-  }).join('');
+  });
+  // Small row: shields sit close, left-aligned, with a chain drooping between each pair.
+  const link = `<svg class="link ${chain}" viewBox="0 0 22 20" aria-hidden="true"><path class="ln-back" d="M0 3Q11 27 22 3"/><path class="ln" d="M0 3Q11 27 22 3"/></svg>`;
+  const cells = big ? cellList.join('') : cellList.join(link);
   return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
-    <div class="chain ${chain}" aria-hidden="true"></div>
+    ${big ? `<div class="chain ${chain}" aria-hidden="true"></div>` : ''}
     <div class="badges" style="--n:${items.length}">${cells}</div>
     ${all ? `<div class="ribbon"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;

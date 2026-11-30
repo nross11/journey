@@ -1,7 +1,7 @@
 // The daily log screen: one day with back/forward arrows, the small hero, and a card per habit.
 // Each card: name + stat level + log control, then this week's progress, then XP to the next stat level.
 import { store, getLog, setLog } from './store.js';
-import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME } from './rules.js';
+import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME, heroName } from './rules.js';
 import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr, dowLetter } from './dates.js';
 import { esc, fmt, icon, toast, statVar } from './ui.js';
 import * as Stage from './voxel.js';
@@ -24,6 +24,7 @@ export function html(app) {
   let out = `<section class="herostrip frame" id="herostrip">
     <div class="portrait" id="portrait"></div>
     <div class="frame-info">
+      <div class="hname">${esc(heroName(s))}</div>
       <div class="lvl">Level ${st.charLevel}${restNow ? ' <span class="chip rest">Resting</span>' : ''}</div>
       <div class="xpbar" aria-hidden="true"><i style="width:${Math.round(avgFrac * 100)}%"></i></div>
       ${badgeRow(app, 'sm')}

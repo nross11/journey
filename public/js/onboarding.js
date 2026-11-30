@@ -1,11 +1,11 @@
 // Onboarding: pick habits -> weekly targets (daily check by default, or track the number per habit) -> meet your hero (random look) -> first win.
 import { store, updateSettings } from './store.js';
-import { HABITS, HABIT, START, RULES, ADVANCED, BASIC, setTracked, setParams } from './rules.js';
+import { HABITS, HABIT, START, RULES, ADVANCED, BASIC, setTracked, setParams, heroName, NAME_MAX } from './rules.js';
 import { weekStart, todayStr } from './dates.js';
 import { esc, fmt, icon, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 
-const st = { step: 0, picks: new Set(), p: structuredClone(START), adv: {} };
+const st = { step: 0, picks: new Set(), p: structuredClone(START), adv: {}, name: null };
 
 
 function steps() { return ['habits', 'targets', 'hero']; }
@@ -32,7 +32,7 @@ function draw(app, root) {
     nextLabel = "Let's go";
     body = `<h1>Meet your hero</h1><p class="lead">Your hero grows from what you really do. Log what you've done today, then play your first quick fight.</p>
       <div class="stage" id="obstage" style="height:280px"></div>
-      <p class="small faint">The prototype gives you a random look. A character creator comes later.</p>`;
+      <div class="field" style="margin-top:16px"><label for="heroname">Name</label><input type="text" id="heroname" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" value="${esc(st.name ?? heroName(store.settings))}"></div>`;
   }
   root.innerHTML = `<div class="ob"><div class="steps">${list.map((_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('')}</div>
     <div style="margin-top:18px">${body}</div>
@@ -42,6 +42,7 @@ function draw(app, root) {
   else Stage.unmount();
 
   const rerender = () => render(app, root);
+  const nm = root.querySelector('#heroname'); if (nm) nm.oninput = () => { st.name = nm.value; };
   root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const id = b.dataset.pick; st.picks.has(id) ? st.picks.delete(id) : st.picks.add(id); rerender(); });
   root.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
     const id = b.dataset.step, key = b.dataset.key, d = Number(b.dataset.d);
@@ -95,6 +96,8 @@ function finish(app) {
       if (id in ADVANCED) p.mode = st.adv[id] ? ADVANCED[id] : BASIC[id];
       setParams(s, id, ws, p);
     }
+    const name = (st.name ?? '').trim();
+    s.look = { ...s.look, name: name || heroName(s) };
     s.onboarded = true;
     s.reminders.tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   });
