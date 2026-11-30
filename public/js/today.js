@@ -159,7 +159,7 @@ function card(app, h, H, D, T, ws, rest) {
 }
 
 // Whole-card press and hold (style 2). Scrolling cancels it: the browser takes over the touch and fires pointercancel.
-function bindCardHold(card, onDone, ms = 600) {
+export function bindCardHold(card, onDone, ms = 600) {
   let start = 0, raf = 0, active = false, x0 = 0, y0 = 0;
   const set = p => card.style.setProperty('--p', p.toFixed(3));
   const stop = () => { active = false; cancelAnimationFrame(raf); set(0); };
@@ -170,7 +170,7 @@ function bindCardHold(card, onDone, ms = 600) {
     if (p >= 1) { stop(); try { navigator.vibrate?.(12); } catch { /* not supported */ } onDone(); return; }
     raf = requestAnimationFrame(tick);
   };
-  card.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button,a,input,[data-undo]')) return; x0 = e.clientX; y0 = e.clientY; active = true; start = performance.now(); raf = requestAnimationFrame(tick); });
+  card.addEventListener('pointerdown', e => { if (e.button > 0) return; const inner = e.target.closest('button,a,input,[data-undo]'); if (inner && inner !== card) return; x0 = e.clientX; y0 = e.clientY; active = true; start = performance.now(); raf = requestAnimationFrame(tick); });
   card.addEventListener('pointermove', e => { if (active && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => card.addEventListener(t, stop));
   card.addEventListener('contextmenu', e => e.preventDefault());
