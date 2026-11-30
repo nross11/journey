@@ -26,9 +26,20 @@ function shield(h, streak, tier, big) {
   return `<svg class="shield ${m}" viewBox="0 0 64 76" aria-hidden="true">
     <path class="rim" d="${SHIELD}"/>
     <path class="field" d="${SHIELD}" transform="translate(32 38) scale(.8) translate(-32 -38)"/>
-    <g class="ico" transform="translate(${big ? 20 : 18} ${big ? 13 : 12}) scale(${big ? 1 : 1.17})">${ICON[h.id]}</g>
-    ${big ? `<text class="num" x="32" y="56" text-anchor="middle">${streak}</text>` : ''}
+    <g class="ico" transform="translate(18 14) scale(1.17)">${ICON[h.id]}</g>
   </svg>`;
+}
+
+// What the streak is for, in a few words (Journal).
+function targetLabel(h, H) {
+  const k = H.kind, p = H.p, kfmt = n => (n >= 1000 ? `${+(n / 1000).toFixed(1)}k` : fmt(n));
+  if (k === 'steps') return `${kfmt(p.goal)} steps avg`;
+  if (k === 'cal') return `Under ${kfmt(p.max)} cal avg`;
+  if (k === 'drinks') return `${p.budget} drinks or fewer`;
+  if (h.id === 'exercise') return `${p.days}+ workouts`;
+  if (h.id === 'steps') return `${kfmt(p.goal)} steps, ${p.days}+ days`;
+  if (p.rule) return `${p.rule}, ${p.days}+ days`;
+  return `${p.days}+ days`;
 }
 
 // Progress toward this week's target, as a number and a unit.
@@ -67,7 +78,7 @@ export function badgeRow(app, size = 'sm') {
     const tip = `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP` : 'no bonus yet'}</span><span>This week ${esc(a)} ${esc(b)}</span>`;
     return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat});--ph:-${phase}ms" ${big ? 'role="img"' : `role="button" tabindex="0" data-btip="${esc(tip)}"`} aria-label="${esc(label)}">
       <i class="glow" aria-hidden="true"></i>${shield(h, streak, tier, big)}
-      ${big ? `<span class="pct">${pct ? `+${pct}%` : ''}</span><b class="tnum">${esc(a)}</b><small>${esc(b)}</small>` : `<span class="sn tnum">${streak}</span>`}
+      ${big ? `<b class="tnum">${streak}<small>${streak === 1 ? 'wk' : 'wks'}</small></b><small>${esc(targetLabel(h, H))}</small>` : `<span class="sn tnum">${streak}</span>`}
     </div>`;
   });
   // Small row: shields sit close, left-aligned, with a chain drooping between each pair.
@@ -76,7 +87,7 @@ export function badgeRow(app, size = 'sm') {
   return `<div class="badgerow ${size} ${all ? 'all' : ''}">${DEFS}
     ${big ? `<div class="chain ${chain}" aria-hidden="true"></div>` : ''}
     <div class="badges" style="--n:${items.length}">${cells}</div>
-    ${all && big ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><span>+${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
+    ${all && big ? `<div class="ribbon${ribbonSeen(ws) ? ' still' : ''}"><span>Streak bonus +${Math.round(T.allOnTrackBonus * 100)}% XP</span></div>` : ''}
   </div>`;
 }
 

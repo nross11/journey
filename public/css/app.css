@@ -349,14 +349,16 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .badgerow.lg{--chain-y:22%;margin:4px 0 18px}
 .badgerow.lg .badge{max-width:66px}
 .badgerow.lg .pct{font:800 11px/1 var(--body);color:var(--metal-hi);min-height:11px;margin:5px 0 3px}
-.badgerow.lg .badge b{font-size:16px;line-height:1.1}
-.badgerow.lg .badge small{font-size:11.5px;color:var(--muted);line-height:1.2}
+.badgerow.lg .badge b{font:800 20px/1 var(--body);color:var(--metal-hi);margin-top:6px;font-variant-numeric:lining-nums tabular-nums}
+.badgerow.lg .badge b small{font:600 12px var(--body);color:var(--muted);margin-left:2px}
+.badgerow.lg .badge > small{font-size:12px;color:var(--parch);line-height:1.2;margin-top:4px;overflow-wrap:anywhere}
 .ribbon{position:relative;margin:8px auto 0;width:max-content;max-width:100%;padding:4px 22px;font:700 13px/1.2 var(--display);letter-spacing:.06em;color:#ffe6a6;
   background:linear-gradient(180deg,#a63a3a,#6e2028);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%);
   transform-origin:center;animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .badgerow.sm{width:fit-content;max-width:100%;min-width:0}
 .badgerow.sm .ribbon{font-size:11px;padding:2px 16px;margin-top:6px;width:auto;text-align:center}
 .ribbon.still{animation:none}
+.badgerow.lg .ribbon{display:block;width:auto;margin:12px 0 0;padding:6px 26px;font-size:14px;text-align:center}
 @keyframes unfurl{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
 
 /* ---------- Quests character frame ---------- */
@@ -469,3 +471,6 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .badge.gold .shield{filter:drop-shadow(0 0 5px rgba(255,220,140,.75)) drop-shadow(0 0 12px rgba(255,200,90,.35))}
 @keyframes rays{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.badge.gold .glow::before{animation:none}}
+.badgerow.lg .badge{align-content:start}
+.badgerow.lg .badge .glow{top:38px;width:110px}
+.badgerow.lg .badge.gold .glow{width:140px}
