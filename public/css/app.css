@@ -354,7 +354,7 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .ribbon{position:relative;margin:8px auto 0;width:max-content;max-width:100%;padding:4px 22px;font:700 13px/1.2 var(--display);letter-spacing:.06em;color:#ffe6a6;
   background:linear-gradient(180deg,#a63a3a,#6e2028);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%);
   transform-origin:center;animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both;text-shadow:0 1px 2px rgba(0,0,0,.5)}
-.badgerow.sm{width:max-content;max-width:100%}
+.badgerow.sm{width:fit-content;max-width:100%;min-width:0}
 .badgerow.sm .ribbon{font-size:11px;padding:2px 16px;margin-top:6px;width:auto;text-align:center}
 .ribbon.still{animation:none}
 @keyframes unfurl{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
@@ -453,3 +453,19 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .lvmsg em{font-style:normal;font-size:13.5px;color:var(--brass-2)}
 @keyframes lvin{from{opacity:0;transform:translateY(8px)}}
 @keyframes lvnum{from{transform:scale(.3);opacity:0}}
+
+/* ---------- shield glows: none for iron, soft for bronze and silver, a holy halo with slow rays for gold ---------- */
+.badge .glow{position:absolute;left:50%;top:42%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:-1}
+.badge{isolation:isolate}
+.badge .shield{position:relative}
+.badge.iron .glow{display:none}
+.badge.bronze .glow{background:radial-gradient(circle,rgba(232,171,116,.38) 0%,rgba(232,171,116,.12) 38%,transparent 62%)}
+.badge.silver .glow{background:radial-gradient(circle,rgba(226,236,255,.42) 0%,rgba(200,220,255,.14) 40%,transparent 64%)}
+.badge.gold .glow{width:190%;background:radial-gradient(circle,rgba(255,240,190,.7) 0%,rgba(255,214,120,.32) 26%,rgba(255,200,90,.1) 46%,transparent 64%)}
+.badge.gold .glow::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,236,170,.55) 0deg 5deg,transparent 5deg 22.5deg);
+  -webkit-mask:radial-gradient(circle,#000 18%,rgba(0,0,0,.6) 34%,transparent 62%);mask:radial-gradient(circle,#000 18%,rgba(0,0,0,.6) 34%,transparent 62%);
+  animation:rays 24s linear infinite;animation-delay:var(--ph,0s);opacity:.8}
+.badge.gold .shield{filter:drop-shadow(0 0 5px rgba(255,220,140,.75)) drop-shadow(0 0 12px rgba(255,200,90,.35))}
+@keyframes rays{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.badge.gold .glow::before{animation:none}}

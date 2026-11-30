@@ -60,12 +60,13 @@ export function badgeRow(app, size = 'sm') {
   });
   const chain = METALS[Math.min(...items.map(i => i.tier))];
   const all = !W.complete && W.perfectSoFar;
+  const phase = Date.now() % 24000; // keeps the gold glow's slow turn continuous across re-renders
   const cellList = items.map(({ h, H, streak, tier, pct }) => {
     const [a, b] = progress(h, H);
     const label = `${h.name}: ${streak} week streak, ${METALS[tier]}${pct ? `, +${pct}% XP` : ''}`;
     const tip = `<b>${esc(h.name)}</b><span>${streak}-week streak · ${pct ? `+${pct}% XP` : 'no bonus yet'}</span><span>This week ${esc(a)} ${esc(b)}</span>`;
-    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat})" ${big ? 'role="img"' : `role="button" tabindex="0" data-btip="${esc(tip)}"`} aria-label="${esc(label)}">
-      ${shield(h, streak, tier, big)}
+    return `<div class="badge ${METALS[tier]}" style="--sc:var(--${h.stat});--ph:-${phase}ms" ${big ? 'role="img"' : `role="button" tabindex="0" data-btip="${esc(tip)}"`} aria-label="${esc(label)}">
+      <i class="glow" aria-hidden="true"></i>${shield(h, streak, tier, big)}
       ${big ? `<span class="pct">${pct ? `+${pct}%` : ''}</span><b class="tnum">${esc(a)}</b><small>${esc(b)}</small>` : `<span class="sn tnum">${streak}</span>`}
     </div>`;
   });
