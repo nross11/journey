@@ -18,7 +18,7 @@ import * as Push from './push.js';
 
 const root = document.getElementById('app');
 const VIEWS = { today: Today, battle: BattleView, journal: Journal, hero: HeroView, settings: SettingsView };
-const NAV = [['today', 'Quests'], ['battle', 'Battle'], ['journal', 'Journal'], ['hero', 'Hero'], ['settings', 'Settings']];
+const NAV = [['today', 'Quests'], ['journal', 'Journal'], ['battle', 'Battle'], ['hero', 'Hero'], ['settings', 'Settings']];
 
 export const app = {
   config: { googleClientId: '', devLogin: false, vapidPublicKey: '' },
