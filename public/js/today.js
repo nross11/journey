@@ -1,7 +1,7 @@
 // The daily log screen: one day with back/forward arrows, the small hero, and a card per habit.
 // Each card: name + stat level + log control, then this week's progress, then XP to the next stat level.
 import { store, getLog, setLog } from './store.js';
-import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME, heroName } from './rules.js';
+import { HABITS, HABIT, isActive, isRestDay, currentRest, paramsAt, kindAt, STAT_NAME, heroName, onTrackWeekXP } from './rules.js';
 import { addDays, weekStart, weekDays, prettyDay, shortDate, diffDays, todayStr, dowLetter } from './dates.js';
 import { esc, fmt, icon, toast, statVar } from './ui.js';
 import * as Stage from './voxel.js';
@@ -15,8 +15,12 @@ export function html(app) {
   const ws = weekStart(D), W = r.week[ws];
   const st = r.stats;
   const tracked = W ? HABITS.filter(h => isActive(s, h.id, ws) && W.habits[h.id]) : [];
-  const fracs = HABITS.filter(h => st[h.stat].tracked).map(h => st[h.stat].frac);
-  const avgFrac = fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : 0;
+  // Pane bar: XP earned this week against a fully on-track week, the strength the next boss is tuned for.
+  const wsT = weekStart(T), WT = r.week[wsT];
+  const live = WT ? HABITS.filter(h => isActive(s, h.id, wsT) && WT.habits[h.id]) : [];
+  const weekXP = Math.round(live.reduce((a, h) => a + WT.habits[h.id].xp, 0));
+  const weekGoal = Math.round(live.reduce((a, h) => a + onTrackWeekXP(s, h.id, wsT, WT.habits[h.id].streakBefore), 0));
+  const weekFrac = weekGoal ? Math.min(1, weekXP / weekGoal) : 0;
   const rest = isRestDay(s, D);
   const restNow = currentRest(s, T);
 
@@ -26,7 +30,7 @@ export function html(app) {
     <div class="frame-info">
       <div class="hname">${esc(heroName(s))}</div>
       <div class="lvl">Level ${st.charLevel}${restNow ? ' <span class="chip rest">Resting</span>' : ''}</div>
-      <div class="xpbar" aria-hidden="true"><i style="width:${Math.round(avgFrac * 100)}%"></i></div>
+      <div class="xpbar wk" role="img" aria-label="${weekXP} of ${weekGoal} XP this week"><i style="width:${Math.round(weekFrac * 100)}%"></i><span class="tnum">${weekXP} / ${weekGoal} XP this week</span></div>
       ${badgeRow(app, 'sm')}
     </div>
   </section>

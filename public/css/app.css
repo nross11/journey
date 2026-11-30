@@ -364,6 +364,8 @@ svg.wkbars{width:142px;height:30px;flex:none;overflow:visible;margin-bottom:-6px
 .frame .hname{font:600 20px/1.15 var(--display);overflow-wrap:anywhere;margin-bottom:-4px}
 .frame .lvl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
 .frame .xpbar{margin-top:0}
+.xpbar.wk{position:relative;height:20px}
+.xpbar.wk span{position:absolute;inset:0;display:flex;align-items:center;padding:0 10px;font:700 12px/1 var(--body);color:var(--parch);text-shadow:0 1px 2px rgba(0,0,0,.7);white-space:nowrap}
 .frame .badgerow{margin-top:2px}
 .frame + .dayhead{margin-bottom:12px}
 .hsum{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;margin:2px 0 6px}
