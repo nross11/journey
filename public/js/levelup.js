@@ -37,7 +37,18 @@ function show(frame, ups, charLevel, skills) {
   frame.append(msg);
   frame.classList.add('celebrate');
   try { Stage.cheer(); setTimeout(() => { try { Stage.cheer(); } catch { /* */ } }, 700); } catch { /* no 3D */ }
-  const end = () => { if (!msg.isConnected) return; frame.classList.remove('celebrate'); msg.remove(); };
+  const end = () => { if (!msg.isConnected) return; frame.classList.remove('celebrate'); msg.remove(); if (charLevel) flashBar(frame); };
   frame.addEventListener('click', end, { once: true });
   setTimeout(end, SHOW_MS);
+}
+
+// After a character level-up the pane bar shows full, flashes, then empties to the new level's progress.
+function flashBar(frame) {
+  const bar = frame.querySelector('.xpbar.wk'), fill = bar?.querySelector('i');
+  if (!fill) return;
+  const target = fill.style.width;
+  fill.style.transition = 'none'; fill.style.width = '100%';
+  bar.classList.add('flash');
+  setTimeout(() => { fill.style.transition = ''; fill.style.width = target; }, 650);
+  setTimeout(() => bar.classList.remove('flash'), 1300);
 }
