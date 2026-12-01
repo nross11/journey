@@ -656,3 +656,8 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .btn.erase{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .btn.erase .fill{position:absolute;inset:0;background:linear-gradient(90deg,#7a2a20,var(--bad));transform-origin:left;transform:scaleX(var(--p,0));opacity:.85}
 .btn.erase .lbl{position:relative}
+/* Done quest: the card glows in its stat colour with a strong tint */
+.habit.sf.v2.done{background:linear-gradient(color-mix(in srgb,var(--sc) 30%,transparent),color-mix(in srgb,var(--sc) 30%,transparent)),var(--leather);
+  box-shadow:0 0 0 1.5px var(--sc),0 0 18px color-mix(in srgb,var(--sc) 40%,transparent)}
+.habit.sf.v2.done::before{width:5px;opacity:1;box-shadow:0 0 10px var(--sc)}
+.habit.sf.v2 .sigil.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.3),0 0 22px var(--sc)}
