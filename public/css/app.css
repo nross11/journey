@@ -656,9 +656,9 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .btn.erase{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .btn.erase .fill{position:absolute;inset:0;background:linear-gradient(90deg,#7a2a20,var(--bad));transform-origin:left;transform:scaleX(var(--p,0));opacity:.85}
 .btn.erase .lbl{position:relative}
-/* Done quest: the sigil becomes a wax seal in the stat colour and the card takes a strong stat tint */
-.habit.sf.v2.done{background:linear-gradient(color-mix(in srgb,var(--sc) 30%,transparent),color-mix(in srgb,var(--sc) 30%,transparent)),var(--leather);border-color:color-mix(in srgb,var(--sc) 45%,#0f0906)}
-.habit.sf.v2 .sigil.on{background:radial-gradient(circle at 38% 32%,color-mix(in srgb,var(--sc) 55%,#fff) 0,var(--sc) 45%,color-mix(in srgb,var(--sc) 55%,#000) 100%);border-radius:50% 46% 52% 48%/48% 52% 46% 50%;border:none;
-  box-shadow:inset 0 -3px 4px rgba(0,0,0,.35),inset 0 2px 2px rgba(255,255,255,.3),0 0 0 3px color-mix(in srgb,var(--sc) 75%,#000),0 3px 6px rgba(0,0,0,.6)}
-.habit.sf.v2 .sigil.on .sg-ico{opacity:0}
-.habit.sf.v2 .sigil.on::after{content:"";position:absolute;width:24px;height:13px;border-left:5px solid #1a110b;border-bottom:5px solid #1a110b;transform:translateY(-3px) rotate(-45deg);opacity:.85}
+/* Done quest: lit. Undone sigils are dark iron (unlit); a done card glows in its stat colour */
+.habit.sf.v2 .sigil:not(.on):not(.part){background:radial-gradient(circle at 35% 30%,#4a4038,#2a231d 65%,#17120e);color:#7d6c58;box-shadow:inset 0 2px 5px rgba(0,0,0,.7),0 1px 0 rgba(214,170,98,.15)}
+.habit.sf.v2.done{background:linear-gradient(color-mix(in srgb,var(--sc) 30%,transparent),color-mix(in srgb,var(--sc) 30%,transparent)),var(--leather);
+  box-shadow:0 0 0 1.5px var(--sc),0 0 18px color-mix(in srgb,var(--sc) 40%,transparent)}
+.habit.sf.v2.done::before{width:5px;opacity:1;box-shadow:0 0 10px var(--sc)}
+.habit.sf.v2 .sigil.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.3),0 0 22px var(--sc)}
