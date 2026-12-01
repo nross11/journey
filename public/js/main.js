@@ -127,14 +127,13 @@ async function enter(user) {
   if (!isGuest()) Push.refresh(app);
 }
 
-// Preview builds only: wipe this device's Journey data and go back to the sign-in screen (zero state).
 // Start fresh: erase everything (the account on the server too) and go back to setup. You stay signed in.
 export async function startFresh() {
   if (!isGuest()) {
     try { await api('/api/reset', { method: 'POST', body: {} }); }
     catch { toast('Couldn\'t reach the server. Try again when you\'re online.'); return; } // a local-only wipe would sync back
   }
-  const keep = isGuest() ? null : localStorage.getItem('journey:lastUser');
+  const keep = localStorage.getItem('journey:lastUser'); // stay signed in (or stay a guest)
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('journey:')) localStorage.removeItem(k); } catch { /* storage blocked */ }
   if (keep) try { localStorage.setItem('journey:lastUser', keep); } catch { /* */ }
   location.reload();

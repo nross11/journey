@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 // Pushes carry no payload. Ask the server what to say (the session cookie comes along).
 self.addEventListener('push', e => {
   e.waitUntil((async () => {
-    let msg = { title: 'Journey', body: 'Evening check-in: a quick log keeps your hero growing.' };
+    let msg = { title: 'Evening check-in', body: 'A quick log keeps your hero growing.' };
     try { const r = await fetch('/api/push/message', { credentials: 'include' }); if (r.ok) msg = { ...msg, ...(await r.json()) }; } catch { /* use the default */ }
     await self.registration.showNotification(msg.title, { body: msg.body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'journey-checkin' });
   })());
