@@ -656,3 +656,9 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .btn.erase{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .btn.erase .fill{position:absolute;inset:0;background:linear-gradient(90deg,#7a2a20,var(--bad));transform-origin:left;transform:scaleX(var(--p,0));opacity:.85}
 .btn.erase .lbl{position:relative}
+/* Done quest: the sigil becomes a wax seal in the stat colour and the card takes a strong stat tint */
+.habit.sf.v2.done{background:linear-gradient(color-mix(in srgb,var(--sc) 30%,transparent),color-mix(in srgb,var(--sc) 30%,transparent)),var(--leather);border-color:color-mix(in srgb,var(--sc) 45%,#0f0906)}
+.habit.sf.v2 .sigil.on{background:radial-gradient(circle at 38% 32%,color-mix(in srgb,var(--sc) 55%,#fff) 0,var(--sc) 45%,color-mix(in srgb,var(--sc) 55%,#000) 100%);border-radius:50% 46% 52% 48%/48% 52% 46% 50%;border:none;
+  box-shadow:inset 0 -3px 4px rgba(0,0,0,.35),inset 0 2px 2px rgba(255,255,255,.3),0 0 0 3px color-mix(in srgb,var(--sc) 75%,#000),0 3px 6px rgba(0,0,0,.6)}
+.habit.sf.v2 .sigil.on .sg-ico{opacity:0}
+.habit.sf.v2 .sigil.on::after{content:"";position:absolute;width:24px;height:13px;border-left:5px solid #1a110b;border-bottom:5px solid #1a110b;transform:translateY(-3px) rotate(-45deg);opacity:.85}
