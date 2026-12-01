@@ -105,14 +105,14 @@ async function route(req, env, url) {
     if (!subs.results.length) return err(404, 'no_devices');
     let sent = 0;
     for (const s of subs.results) {
-      await setMessage(env, s.endpoint, { title: 'Journey', body: 'Test reminder. Your evening check-in will look like this.' });
+      await setMessage(env, s.endpoint, { title: 'Evening check-in', body: 'Test reminder. This is how your check-in will look.' });
       if (await sendPush(env, s.endpoint)) sent++;
     }
     return sent ? json({ ok: true, sent }) : err(502, 'push_failed');
   }
   if (p === '/api/push/message' && m === 'GET') {
     const row = await env.DB.prepare('SELECT message FROM push_subs WHERE user_id = ? AND message IS NOT NULL ORDER BY message_at DESC LIMIT 1').bind(user.id).first();
-    return json(row?.message ? JSON.parse(row.message) : { title: 'Journey', body: 'Evening check-in: a quick log keeps your hero growing.' });
+    return json(row?.message ? JSON.parse(row.message) : { title: 'Evening check-in', body: 'A quick log keeps your hero growing.' });
   }
   return err(404, 'not_found');
 }
@@ -276,6 +276,16 @@ async function loadUserData(env, userId) {
   return { settings, logs };
 }
 
+// The phone already shows the app name, so the title says what the reminder is about.
+export function pushText(lines) {
+  const parts = lines.map(l => {
+    const m = /^(Evening check-in|Week recap): (.*)$/.exec(l);
+    if (m) return { title: m[1], body: m[2][0].toUpperCase() + m[2].slice(1) };
+    return { title: /streak/i.test(l) ? 'Streak at risk' : 'Evening check-in', body: l };
+  });
+  return { title: parts[0].title, body: parts.map(p => p.body).join(' ') };
+}
+
 async function runReminders(env) {
   if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC_KEY) return;
   const subs = (await env.DB.prepare('SELECT * FROM push_subs').all()).results;
@@ -300,7 +310,7 @@ async function runReminders(env) {
       const lines = wantCheck ? await reminderFor(data.settings, data.logs, prefs, local) : [];
       if (wantRecap) { const rc = recapFor(data.settings, data.logs, local.day); if (rc) lines.push(rc); }
       if (!lines.length || count >= 2) continue; // nothing left to log, or the daily cap is reached
-      await setMessage(env, s.endpoint, { title: 'Journey', body: lines.join(' ') });
+      await setMessage(env, s.endpoint, pushText(lines));
       const ok = await sendPush(env, s.endpoint);
       if (ok) await env.DB.prepare('UPDATE push_subs SET sent_day = ?, sent_count = ? WHERE endpoint = ?').bind(local.day, count + 1, s.endpoint).run();
     } catch (e) {
