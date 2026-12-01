@@ -36,3 +36,10 @@ test('reminder text lists what is left, and nothing when done', async () => {
   assert.equal(lines.length, 0);
   assert.match(recapFor(s, logs, '2026-11-08'), /Week recap/);
 });
+
+test('push text: title names the reminder, not the app', async () => {
+  const { pushText } = await import('../src/worker.js');
+  assert.deepEqual(pushText(['Evening check-in: still to log today: Reading.']), { title: 'Evening check-in', body: 'Still to log today: Reading.' });
+  assert.equal(pushText(['Your Reading streak needs a log every day left this week.']).title, 'Streak at risk');
+  assert.deepEqual(pushText(['Week recap: 2 of 3 targets hit or on track. Level 4.']), { title: 'Week recap', body: '2 of 3 targets hit or on track. Level 4.' });
+});
