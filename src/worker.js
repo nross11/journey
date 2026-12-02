@@ -105,14 +105,14 @@ async function route(req, env, url) {
     if (!subs.results.length) return err(404, 'no_devices');
     let sent = 0;
     for (const s of subs.results) {
-      await setMessage(env, s.endpoint, { title: 'Evening check-in', body: 'Test reminder. This is how your check-in will look.' });
+      await setMessage(env, s.endpoint, { title: 'Check-in', body: 'Test reminder. This is how your check-in will look.' });
       if (await sendPush(env, s.endpoint)) sent++;
     }
     return sent ? json({ ok: true, sent }) : err(502, 'push_failed');
   }
   if (p === '/api/push/message' && m === 'GET') {
     const row = await env.DB.prepare('SELECT message FROM push_subs WHERE user_id = ? AND message IS NOT NULL ORDER BY message_at DESC LIMIT 1').bind(user.id).first();
-    return json(row?.message ? JSON.parse(row.message) : { title: 'Evening check-in', body: 'A quick log keeps your hero growing.' });
+    return json(row?.message ? JSON.parse(row.message) : { title: 'Check-in', body: 'A quick log keeps your hero growing.' });
   }
   return err(404, 'not_found');
 }
@@ -243,7 +243,7 @@ async function setMessage(env, endpoint, msg) {
   await env.DB.prepare('UPDATE push_subs SET message = ?, message_at = ? WHERE endpoint = ?').bind(JSON.stringify(msg), Date.now(), endpoint).run();
 }
 
-const listNames = ids => ids.map(id => HABIT[id].name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
+const listNames = ids => ids.map(id => HABIT[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 export async function reminderFor(settings, logs, prefs, local) {
   const out = [];
@@ -280,8 +280,8 @@ async function loadUserData(env, userId) {
 export function pushText(lines) {
   const parts = lines.map(l => {
     const m = /^(Evening check-in|Week recap): (.*)$/.exec(l);
-    if (m) return { title: m[1], body: m[2][0].toUpperCase() + m[2].slice(1) };
-    return { title: /streak/i.test(l) ? 'Streak at risk' : 'Evening check-in', body: l };
+    if (m) return { title: m[1] === 'Week recap' ? 'Week recap' : 'Check-in', body: m[2][0].toUpperCase() + m[2].slice(1) };
+    return { title: 'Check-in', body: l };
   });
   return { title: parts[0].title, body: parts.map(p => p.body).join(' ') };
 }

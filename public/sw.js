@@ -1,5 +1,5 @@
 // Journey service worker: offline app shell + reminder notifications.
-const CACHE = 'journey-v14';
+const CACHE = 'journey-v15';
 const SHELL = ['/', '/index.html', '/css/app.css', '/vendor/three.min.js', '/manifest.webmanifest', '/icons/icon-192.png',
   '/js/main.js', '/js/store.js', '/js/rules.js', '/js/dates.js', '/js/combat.js', '/js/ui.js', '/js/voxel.js', '/js/today.js',
   '/js/journal.js', '/js/badges.js', '/js/heroview.js', '/js/settingsview.js', '/js/onboarding.js', '/js/battle.js', '/js/battleview.js', '/js/push.js', '/js/update.js'];
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 // Pushes carry no payload. Ask the server what to say (the session cookie comes along).
 self.addEventListener('push', e => {
   e.waitUntil((async () => {
-    let msg = { title: 'Evening check-in', body: 'A quick log keeps your hero growing.' };
+    let msg = { title: 'Check-in', body: 'A quick log keeps your hero growing.' };
     try { const r = await fetch('/api/push/message', { credentials: 'include' }); if (r.ok) msg = { ...msg, ...(await r.json()) }; } catch { /* use the default */ }
     await self.registration.showNotification(msg.title, { body: msg.body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'journey-checkin' });
   })());
