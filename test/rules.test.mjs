@@ -192,11 +192,26 @@ test('loot: tutorial drops a green, drops land in the weakest slots, rates follo
   assert.equal(rollDrop(g, 'tutorial', rng).tier, 1);
   let up = 0, upMini = 0, better = 0; const N = 4000;
   for (let i = 0; i < N; i++) { const it = rollDrop(g, 'boss', rng); if (it.tier >= 1) up++; else if (it.q === 1) better++; if (rollDrop(g, 'mini', rng).tier >= 1) upMini++; }
-  assert.ok(Math.abs(up / N - 0.41) < 0.03, 'white -> green about 41% incl. skips');
-  assert.ok(Math.abs(upMini / N - 0.205) < 0.03, 'mini boss about half');
-  assert.ok(Math.abs(better / N - 0.50) < 0.03, 'slightly better white about 50%');
+  assert.ok(Math.abs(up / N - 0.56) < 0.03, 'white -> green about 56% incl. skips');
+  assert.ok(Math.abs(upMini / N - 0.28) < 0.03, 'mini boss about half');
+  assert.ok(Math.abs(better / N - 0.44) < 0.03, 'slightly better white: the rest, capped at 50%');
   // one green slot: the next drop goes to a white slot
   const it = rollDrop(g, 'tutorial', rng); g.inventory.push(it); g.equipped[it.slot] = it.id;
   for (let i = 0; i < 200; i++) assert.notEqual(rollDrop(g, 'boss', rng).slot, it.slot);
-  assert.equal(LOOT.tierUp[0], 0.40);
+  assert.equal(LOOT.tierUp[0], 0.55);
+});
+
+test('a stat skill unlocks on its first logged day, then ranks up at levels 3, 10 and 22', async () => {
+  const { playerFrom, newGame, statSkillRank } = await import('../public/js/combat.js');
+  const s = setup({ exercise: { days: 3 }, drinking: { mode: 'budget' } });
+  const logs = {};
+  let r = compute(s, logs, W1);
+  assert.equal(playerFrom(r.stats, newGame()).skills.length, 0);
+  log(logs, W1, 'exercise');
+  logs[`${W1}|drinking`] = { day: W1, habit: 'drinking', value: 0 }; // a zero-drink day counts as logging Drinking
+  r = compute(s, logs, W1);
+  const ids = playerFrom(r.stats, newGame()).skills.map(k => k.id).sort();
+  assert.deepEqual(ids, ['heavy', 'mend']);
+  assert.equal(statSkillRank({ STR: { tracked: true, logged: true, level: 10 } }, 'STR'), 3);
+  assert.equal(statSkillRank({ STR: { tracked: true, logged: true, level: 22 } }, 'STR'), 4);
 });

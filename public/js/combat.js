@@ -28,9 +28,12 @@ export const SKILLS2 = {
   SPI: { name: 'Ward', desc: 'A shield that soaks up the next hits.' },
   STA: { name: 'Iron Will', desc: 'Survive one killing blow with 1 health.' },
 };
-export const SKILL_UNLOCK = 3; // Skill 1 unlocks at stat level 3; ranks at 3 / 10 / 22
-export const skillRank = L => (L >= 22 ? 3 : L >= 10 ? 2 : L >= SKILL_UNLOCK ? 1 : 0);
+export const SKILL_UNLOCK = 3; // stat level of skill 1's rank 2 (rank 1 comes with the first logged day)
+export const RANK_LEVELS = [3, 10, 22]; // ranks 2, 3, 4
+export const skillRank = L => 1 + RANK_LEVELS.filter(x => L >= x).length; // once unlocked
 const rankMult = r => 1 + 0.2 * (r - 1);
+// A stat's first skill unlocks the first day you log that habit (Nick, 2026-12-02); later ranks come with levels.
+export const statSkillRank = (stats, s) => !stats[s]?.tracked || !(stats[s].logged || (stats[s].level || 1) >= SKILL_UNLOCK) ? 0 : skillRank(stats[s].level || 1);
 
 export const BOSS = { id: 'gristle', name: 'Gristle the Boar King' };
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
@@ -40,10 +43,10 @@ export const bossName = loop => BOSS.name + (ROMAN[loop] ?? ` ${loop + 1}`);
 // tuned so that you'd win about TUNE.winTarget of runs after one fully on-track week.
 export const TUNE = {
   perLevel: 0.10, // every stat level is worth +10% of that stat's power, at any level
-  winTarget: 0.65, // win chance after one on-track week, against a freshly set boss
+  winTarget: 0.85, // a careful player's win chance after one on-track week, against a freshly set boss
   bossHP: 240, bossAtk: 5, atkExp: 0.6, // boss HP grows with s, attack with s^atkExp (knob for builds that can't grow HP)
   trashHP: 15, trashAtk: 3,
-  miniWinTarget: 0.75, miniHP: 120, miniAtk: 4, // the midweek mini boss: easier to win, no packs
+  miniWinTarget: 0.93, miniHP: 120, miniAtk: 4, // the midweek mini boss: easier to win, no packs
   simRuns: 240,
 };
 // ---- rarity ----
@@ -55,7 +58,7 @@ const TIER_REQ = [1, 2, 5, 10]; // stat level needed to wear
 const ADJ = [['Worn', 'Plain', 'Sturdy'], ["Boar King's"], ["Tusklord's"], ['Ancient']];
 // Loot is rolled against the current rarity of the slot it lands in (Nick, 2026-12-02).
 export const LOOT = {
-  tierUp: [0.40, 0.15, 0.04, 0], // chance a weekly boss drop is one tier better than what you wear there
+  tierUp: [0.55, 0.15, 0.04, 0], // chance a weekly boss drop is one tier better than what you wear there
   skip: [0.01, 0.01, 0, 0], // chance it jumps two tiers
   better: 0.50, // chance it's a slightly better piece of the same tier; otherwise an equal or lesser one
   miniFactor: 0.5, // a mini boss has half the tier-up (and skip) chance
@@ -130,7 +133,7 @@ export function playerFrom(stats, game) {
   const skills = [];
   for (const s of STATS) {
     if (!stats[s]?.tracked) continue;
-    const rank = skillRank(L(s));
+    const rank = statSkillRank(stats, s);
     if (rank) skills.push({ ...SKILLS[s], stat: s, rank });
   }
   // Basic attacks grow with your strongest tracked stat, so every habit you track makes you hit harder.
@@ -368,18 +371,28 @@ export function applyRun(game, run) {
 // A simple sensible player: guard or dodge big hits, heal when low, spend energy on the best damage skill.
 function policy(run) {
   const p = run.player, foes = alive(run);
-  const big = foes.some(e => intentOf(e, p).big);
+  const bigDmg = foes.reduce((a, e) => { const it = intentOf(e, p); return a + (it.big ? it.dmg : 0); }, 0);
+  const big = bigDmg > 0 && (bigDmg >= p.hp * 0.2 || p.skills.length > 0); // shrug off hits that barely matter unless energy is useful
   const has = id => availableActions(run).find(a => a.id === id && a.ok);
   if (p.hp < p.maxHP * 0.35) { if (has('mend')) return 'mend'; if (has('second')) return 'second'; }
-  if (big) return has('quick') ? 'quick' : 'guard';
+  const best = Math.max(p.atk, has('firebolt') ? p.fire : 0, has('heavy') ? p.atk * 2.2 : 0);
+  if (big && !(foes.length === 1 && foes[0].hp <= best * 0.88)) return has('quick') ? 'quick' : 'guard'; // no need to guard if this hit wins it
   const dmgSkill = [['firebolt', p.fire], ['heavy', p.atk * 2.2]].filter(([id]) => has(id)).sort((a, b) => b[1] - a[1])[0];
   if (dmgSkill && dmgSkill[1] > p.atk * 1.4) return dmgSkill[0];
   return 'attack';
 }
+// A careless player: attacks or uses a damage skill every turn, never guards, heals or reacts to a telegraph.
+function carelessPolicy(run) {
+  const p = run.player;
+  const has = id => availableActions(run).find(a => a.id === id && a.ok);
+  const dmgSkill = [['firebolt', p.fire], ['heavy', p.atk * 2.2]].filter(([id]) => has(id)).sort((a, b) => b[1] - a[1])[0];
+  return dmgSkill && dmgSkill[1] > p.atk ? dmgSkill[0] : 'attack';
+}
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
 // Share of full runs (packs + boss) a sensible player wins with these stats against boss scale sc.
-export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345, mini = false) {
+export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345, mini = false, careless = false) {
+  const pick = careless ? carelessPolicy : policy;
   const rng = seeded(seed);
   const g = mini ? { ...game, mini: { ...(game.mini || {}), s: sc } } : { ...game, boss: { ...game.boss, s: sc } };
   let wins = 0;
@@ -389,7 +402,7 @@ export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345, mini
     while (!run.over && n++ < 400) {
       if (run.phase === 'between') { advance(run); continue; }
       const t = alive(run).sort((a, b) => a.hp - b.hp)[0];
-      act(run, policy(run), run.enemies.indexOf(t));
+      act(run, pick(run), run.enemies.indexOf(t));
     }
     if (run.result === 'bossKilled') wins++;
   }

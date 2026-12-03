@@ -108,7 +108,7 @@ function tutorialTip(run) {
   if (it.big) return 'Big hit coming! Guard to take half damage. Guarding also gives you energy for skills.';
   if (it.prep) return 'It is winding up. Next round it charges. Attack now, then Guard.';
   if (run.player.skills.length) return 'Skills cost energy. Yours come from the habits you track.';
-  return 'Attack is free. Skills unlock when a tracked stat reaches level 3.';
+  return 'Attack is free. Log a habit to unlock its skill.';
 }
 
 function floater(text, cls, where) {

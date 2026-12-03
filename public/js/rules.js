@@ -181,6 +181,9 @@ export function indexLogs(logs) {
 export function compute(settings, logs, today) {
   const idx = indexLogs(logs);
   const thisWeek = weekStart(today);
+  // Stats with at least one logged day (any drink count counts for Drinking): their first skill is unlocked.
+  const logged = {};
+  for (const h of HABITS) if (Object.values(idx[h.id]).some(v => h.id === 'drinking' ? v != null : v > 0)) logged[h.stat] = true;
   const xp = { STR: 0, AGI: 0, INT: 0, SPI: 0, STA: 0 };
   const streak = {}, best = {};
   const weeks = [];
@@ -189,7 +192,7 @@ export function compute(settings, logs, today) {
   const freezeUsed = {};
   let startWeek = null;
   for (const h of HABITS) for (const r of settings.habits[h.id]?.active || []) if (!startWeek || r.from < startWeek) startWeek = r.from;
-  const empty = { xp, stats: statSummary(xp, settings, today), streak, best, weeks, units: 0, dayUnits, perfect: 0, bestPerfect: 0, expected: 0, week: {} };
+  const empty = { xp, logged, stats: statSummary(xp, settings, today, logged), streak, best, weeks, units: 0, dayUnits, perfect: 0, bestPerfect: 0, expected: 0, week: {} };
   if (!startWeek || startWeek > thisWeek) return empty;
 
   const add = (stat, n) => { xp[stat] = Math.min(maxXP, xp[stat] + n); };
@@ -302,21 +305,21 @@ export function compute(settings, logs, today) {
   for (const h of HABITS) if (isActive(settings, h.id, thisWeek)) expected += expectedUnits(kindAt(settings, h.id, thisWeek), paramsAt(settings, h.id, thisWeek));
 
   return {
-    xp, stats: statSummary(xp, settings, today), streak, best, weeks, units, dayUnits,
+    xp, logged, stats: statSummary(xp, settings, today, logged), streak, best, weeks, units, dayUnits,
     perfect, bestPerfect, expected: Math.max(1, expected),
     week: Object.fromEntries(weeks.map(w => [w.ws, w])),
     freezeUsed,
   };
 }
 
-export function statSummary(xp, settings, today) {
+export function statSummary(xp, settings, today, logged = {}) {
   const out = {};
   let sum = 0, n = 0; // sum of tracked levels, counting partial levels
   for (const s of STATS) {
     const tracked = isTracked(settings, STAT_HABIT[s], today);
     const li = levelInfo(xp[s] || 0);
     const level = tracked ? li.level : T.untrackedLevel;
-    out[s] = { ...li, level, tracked, xp: xp[s] || 0 };
+    out[s] = { ...li, level, tracked, xp: xp[s] || 0, logged: !!logged[s] };
     if (tracked) { sum += level + (li.need ? li.frac : 0); n++; }
   }
   // Character level = average tracked stat level, partial levels included, so the pane bar fills steadily.
@@ -376,5 +379,5 @@ export function projectedStats(settings, result, today, weeks = 1) {
   const ws = weekStart(today);
   const xp = { ...result.xp };
   for (const h of HABITS) if (isActive(settings, h.id, ws)) xp[h.stat] = Math.min(maxXP, xp[h.stat] + weeks * onTrackWeekXP(settings, h.id, ws, result.streak[h.id] || 0));
-  return statSummary(xp, settings, today);
+  return statSummary(xp, settings, today, result.logged);
 }

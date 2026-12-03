@@ -1,7 +1,7 @@
 // Hero screen: the character, stat levels and skills, gear, and the boss.
 import { store, setGame } from './store.js';
 import { STATS, STAT_NAME, STAT_HABIT, HABIT, T as RT, cumXP } from './rules.js';
-import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE, RARITY } from './combat.js';
+import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, statSkillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE, RARITY } from './combat.js';
 import { esc, fmt, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -39,9 +39,9 @@ export function html(app) {
   <div class="section-title">Stats</div>
   <div class="statlist">`;
   for (const s of STATS) {
-    const x = st[s], sk = SKILLS[s], rank = x.tracked ? skillRank(x.level) : 0;
+    const x = st[s], sk = SKILLS[s], rank = statSkillRank(st, s);
     const skillTxt = !x.tracked ? "Not tracked"
-      : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks at level ${SKILL_UNLOCK}.`;
+      : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks the first day you log ${STAT_NAME[s].toLowerCase()}.`;
     out += `<div class="statline ${x.tracked ? '' : 'off'}" style="${statVar(s)}" data-tree="${s}" role="button" tabindex="0" aria-label="${STAT_NAME[s]} growth tree">
       <span class="statchip" style="text-align:center">${s}</span>
       <div><div class="nm">${STAT_NAME[s]} <span class="faint small tnum">${x.tracked && x.need ? `${fmt(x.into)} / ${fmt(x.need)} XP` : ''}</span></div>
@@ -100,10 +100,10 @@ const EFFECT = {
 };
 function milestones(s, L) {
   const a = SKILLS[s], b = SKILLS2[s], m = [];
-  if (L === SKILL_UNLOCK) m.push(`Unlocks ${a.name}: ${a.desc}`);
-  if (L === 10) m.push(`${a.name} rank 2 (+20%)`);
+  if (L === 3) m.push(`${a.name} rank 2 (+20%)`);
+  if (L === 10) m.push(`${a.name} rank 3 (+20%)`);
   if (L === 15) m.push(`Unlocks ${b.name}: ${b.desc} (coming later)`);
-  if (L === 22) m.push(`${a.name} rank 3 (+20%) · ${b.name} rank 2 (coming later)`);
+  if (L === 22) m.push(`${a.name} rank 4 (+20%) · ${b.name} rank 2 (coming later)`);
   if (L === 30) m.push(`${b.name} rank 3 (coming later) · max level`);
   return m;
 }
