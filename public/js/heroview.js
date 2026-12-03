@@ -1,7 +1,7 @@
 // Hero screen: the character, stat levels and skills, gear, and the boss.
 import { store, setGame } from './store.js';
 import { STATS, STAT_NAME, STAT_HABIT, HABIT, T as RT, cumXP } from './rules.js';
-import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE } from './combat.js';
+import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, statSkillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE, RARITY } from './combat.js';
 import { esc, fmt, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -20,7 +20,7 @@ const bagOf = g => g.inventory.filter(i => !Object.values(g.equipped).includes(i
 
 function socket(slot, g) {
   const it = worn(g, slot);
-  return `<button class="sock ${it ? 'full' : 'empty'}" data-slot="${slot}" style="--sc:var(--${it?.stat || 'STR'})" aria-label="${SLOT_NAME[slot]}: ${it ? esc(it.name) : 'empty'}">
+  return `<button class="sock ${it ? 'full' : 'empty'}" data-slot="${slot}" style="--sc:var(--r-${RARITY[it?.tier || 0]})" aria-label="${SLOT_NAME[slot]}: ${it ? esc(it.name) : 'empty'}">
     <span class="si">${GEAR_ICON[slot]}</span><small class="tnum">${it ? `+${it.pct}% ${it.stat}` : SLOT_NAME[slot]}</small></button>`;
 }
 
@@ -39,9 +39,9 @@ export function html(app) {
   <div class="section-title">Stats</div>
   <div class="statlist">`;
   for (const s of STATS) {
-    const x = st[s], sk = SKILLS[s], rank = x.tracked ? skillRank(x.level) : 0;
+    const x = st[s], sk = SKILLS[s], rank = statSkillRank(st, s);
     const skillTxt = !x.tracked ? "Not tracked"
-      : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks at level ${SKILL_UNLOCK}.`;
+      : rank ? `${sk.name} rank ${rank}: ${sk.desc}` : `${sk.name} unlocks the first day you log ${STAT_NAME[s].toLowerCase()}.`;
     out += `<div class="statline ${x.tracked ? '' : 'off'}" style="${statVar(s)}" data-tree="${s}" role="button" tabindex="0" aria-label="${STAT_NAME[s]} growth tree">
       <span class="statchip" style="text-align:center">${s}</span>
       <div><div class="nm">${STAT_NAME[s]} <span class="faint small tnum">${x.tracked && x.need ? `${fmt(x.into)} / ${fmt(x.need)} XP` : ''}</span></div>
@@ -61,8 +61,8 @@ function pickerHtml(app, slot) {
   const g = store.game, st = app.result.stats;
   const row = (it, wornNow) => {
     const ok = canEquip(it, st);
-    return `<div class="gpick ${wornNow ? 'on' : ''}" style="--sc:var(--${it.stat})"><span class="si">${GEAR_ICON[it.slot]}</span>
-      <div><b>${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}</small></div>
+    return `<div class="gpick ${wornNow ? 'on' : ''}" style="--sc:var(--r-${RARITY[it.tier || 0]})"><span class="si">${GEAR_ICON[it.slot]}</span>
+      <div><b class="rname">${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}</small></div>
       ${wornNow ? '<span class="tag">Worn</span>' : `<button class="btn ${ok ? 'primary' : ''}" data-wear="${it.id}" ${ok ? '' : 'disabled'}>${ok ? 'Wear' : 'Locked'}</button>`}</div>`;
   };
   const cur = worn(g, slot), others = bagOf(g).filter(i => i.slot === slot);
@@ -100,10 +100,10 @@ const EFFECT = {
 };
 function milestones(s, L) {
   const a = SKILLS[s], b = SKILLS2[s], m = [];
-  if (L === SKILL_UNLOCK) m.push(`Unlocks ${a.name}: ${a.desc}`);
-  if (L === 10) m.push(`${a.name} rank 2 (+20%)`);
+  if (L === 3) m.push(`${a.name} rank 2 (+20%)`);
+  if (L === 10) m.push(`${a.name} rank 3 (+20%)`);
   if (L === 15) m.push(`Unlocks ${b.name}: ${b.desc} (coming later)`);
-  if (L === 22) m.push(`${a.name} rank 3 (+20%) · ${b.name} rank 2 (coming later)`);
+  if (L === 22) m.push(`${a.name} rank 4 (+20%) · ${b.name} rank 2 (coming later)`);
   if (L === 30) m.push(`${b.name} rank 3 (coming later) · max level`);
   return m;
 }

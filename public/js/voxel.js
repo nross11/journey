@@ -417,15 +417,16 @@ export function setEnemies(list){
   for(const e of enemies)disposeGroup(e.root);enemies.length=0;
   const pos=SLOT_POS[Math.min(3,Math.max(1,list.length))]||SLOT_POS[1];
   list.forEach((d,i)=>{
-    const m=V();const boss=d.kind==='gristle';
-    boar(m,boss?{a:8,b:7,c:11,cy:10,leg:2,hw:5,hl:4,tusk:6,hide:HIDES[(d.loop||0)%HIDES.length],eye:0xff7a3a,crown:true,boss:true}
+    const m=V();const brute=d.kind==='brute';const boss=d.kind==='gristle'||brute;
+    boar(m,brute?{a:6,b:5,c:8,cy:8,leg:2,hw:4,hl:3,tusk:5,hide:HIDES[2%HIDES.length],eye:0xff8a3a}
+         :boss?{a:8,b:7,c:11,cy:10,leg:2,hw:5,hl:4,tusk:6,hide:HIDES[(d.loop||0)%HIDES.length],eye:0xff7a3a,crown:true,boss:true}
                 :{a:4,b:4,c:6,cy:6,leg:1,hw:3,hl:3,tusk:3,hide:HIDES[i%2?0:3].map(h=>shade(h,1.05)),eye:0xffa04a});
     const root=new THREE.Group();const body=new THREE.Group();root.add(body);
     const sc=boss?.1:.09;const g=build(m,sc);body.add(g);
     const p=boss?[4.2,-1.3]:pos[i];root.position.set(p[0],0,p[1]);
     root.rotation.y=Math.atan2(1.4-p[0],2.6-p[1]); // face between the hero and the camera so faces read
     enemyLayer.add(root);
-    const top=boss?(10+7+4)*sc:(6+4+3)*sc;
+    const top=brute?(8+5+4)*sc:boss?(10+7+4)*sc:(6+4+3)*sc;
     const intent=new THREE.Mesh(new THREE.OctahedronGeometry(boss?.12:.08,0),new THREE.MeshBasicMaterial({color:new THREE.Color(0xe0704f).convertSRGBToLinear()}));
     intent.position.set(0,top+.25,0);root.add(intent);
     enemies.push({root,body,intent,top,boss,home:{x:p[0],z:p[1]},dead:false});

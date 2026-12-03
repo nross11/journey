@@ -3,8 +3,8 @@ import { store, load, persist, sync, api, lastUser, setLastUser, onChange, isGue
 import { watchForUpdates } from './update.js';
 import { checkLevelUps } from './levelup.js';
 import { compute, trackedHabits, projectedStats } from './rules.js';
-import { todayStr, diffDays } from './dates.js';
-import { SLOTS, tuneBoss } from './combat.js';
+import { todayStr, diffDays, weekStart } from './dates.js';
+import { SLOTS, tuneBoss, tuneMini } from './combat.js';
 import { esc, icon, toast } from './ui.js';
 import * as Stage from './voxel.js';
 import * as Today from './today.js';
@@ -57,6 +57,12 @@ function draw() {
   // A new boss is set once, from your stats plus one on-track week, and then stays fixed until you beat it.
   const g = store.game;
   if (g.tutorialDone && !g.boss.s) setGame({ ...g, boss: { ...g.boss, s: tuneBoss(projectedStats(store.settings, app.result, t), g), setDay: t } });
+  // The week's mini boss is set once (normally Monday) from your stats plus on-pace growth through Wednesday.
+  const g2 = store.game, ws = weekStart(t);
+  if (g2.tutorialDone && g2.mini?.week !== ws) {
+    const toThu = Math.max(0, 3 - diffDays(t, ws)) / 7; // weeks of play left before Thursday
+    setGame({ ...g2, mini: { week: ws, s: tuneMini(projectedStats(store.settings, app.result, t, toThu), g2), setDay: t, beaten: false } });
+  }
   const V = VIEWS[app.view] || Today;
   if (V !== HeroView) HeroView.closePicker();
   root.innerHTML = `<main class="screen" id="screen">${V.html(app)}</main>${navHtml()}`;
