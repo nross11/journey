@@ -1,7 +1,7 @@
 // Hero screen: the character, stat levels and skills, gear, and the boss.
 import { store, setGame } from './store.js';
 import { STATS, STAT_NAME, STAT_HABIT, HABIT, T as RT, cumXP } from './rules.js';
-import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE } from './combat.js';
+import { SKILLS, SKILLS2, SKILL_UNLOCK, skillRank, SLOTS, SLOT_NAME, canEquip, playerFrom, bossName, TUNE, RARITY } from './combat.js';
 import { esc, fmt, statVar } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -20,7 +20,7 @@ const bagOf = g => g.inventory.filter(i => !Object.values(g.equipped).includes(i
 
 function socket(slot, g) {
   const it = worn(g, slot);
-  return `<button class="sock ${it ? 'full' : 'empty'}" data-slot="${slot}" style="--sc:var(--${it?.stat || 'STR'})" aria-label="${SLOT_NAME[slot]}: ${it ? esc(it.name) : 'empty'}">
+  return `<button class="sock ${it ? 'full' : 'empty'}" data-slot="${slot}" style="--sc:var(--r-${RARITY[it?.tier || 0]})" aria-label="${SLOT_NAME[slot]}: ${it ? esc(it.name) : 'empty'}">
     <span class="si">${GEAR_ICON[slot]}</span><small class="tnum">${it ? `+${it.pct}% ${it.stat}` : SLOT_NAME[slot]}</small></button>`;
 }
 
@@ -61,8 +61,8 @@ function pickerHtml(app, slot) {
   const g = store.game, st = app.result.stats;
   const row = (it, wornNow) => {
     const ok = canEquip(it, st);
-    return `<div class="gpick ${wornNow ? 'on' : ''}" style="--sc:var(--${it.stat})"><span class="si">${GEAR_ICON[it.slot]}</span>
-      <div><b>${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}</small></div>
+    return `<div class="gpick ${wornNow ? 'on' : ''}" style="--sc:var(--r-${RARITY[it.tier || 0]})"><span class="si">${GEAR_ICON[it.slot]}</span>
+      <div><b class="rname">${esc(it.name)}</b><small>+${it.pct}% ${STAT_NAME[it.stat]}${ok ? '' : ` · needs ${it.stat} ${it.req}`}</small></div>
       ${wornNow ? '<span class="tag">Worn</span>' : `<button class="btn ${ok ? 'primary' : ''}" data-wear="${it.id}" ${ok ? '' : 'disabled'}>${ok ? 'Wear' : 'Locked'}</button>`}</div>`;
   };
   const cur = worn(g, slot), others = bagOf(g).filter(i => i.slot === slot);

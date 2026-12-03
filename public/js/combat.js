@@ -43,18 +43,44 @@ export const TUNE = {
   winTarget: 0.65, // win chance after one on-track week, against a freshly set boss
   bossHP: 240, bossAtk: 5, atkExp: 0.6, // boss HP grows with s, attack with s^atkExp (knob for builds that can't grow HP)
   trashHP: 15, trashAtk: 3,
+  miniWinTarget: 0.75, miniHP: 120, miniAtk: 4, // the midweek mini boss: easier to win, no packs
   simRuns: 240,
 };
-// Every hero starts in cheap kit, one piece per slot, so any boss drop is an upgrade.
+// ---- rarity ----
+// Four tiers. Each item also has a quality step q inside its tier; the bonus grows with both.
+export const RARITY = ['common', 'uncommon', 'rare', 'epic']; // white, green, blue, purple
+const TIER_BASE = [1, 4, 8, 13]; // bonus % at q = 0
+const QMAX = [2, 2, 3, 4]; // highest quality step per tier
+const TIER_REQ = [1, 2, 5, 10]; // stat level needed to wear
+const ADJ = [['Worn', 'Plain', 'Sturdy'], ["Boar King's"], ["Tusklord's"], ['Ancient']];
+// Loot is rolled against the current rarity of the slot it lands in (Nick, 2026-12-02).
+export const LOOT = {
+  tierUp: [0.40, 0.15, 0.04, 0], // chance a weekly boss drop is one tier better than what you wear there
+  skip: [0.01, 0.01, 0, 0], // chance it jumps two tiers
+  better: 0.50, // chance it's a slightly better piece of the same tier; otherwise an equal or lesser one
+  miniFactor: 0.5, // a mini boss has half the tier-up (and skip) chance
+};
+export const itemPct = (tier, q) => TIER_BASE[tier] + q;
+export function makeItem(slot, tier, q, rng = Math.random, model) {
+  const list = MODELS[slot];
+  const [m, noun, stat] = model ? list.find(x => x[0] === model) : list[Math.floor(rng() * list.length)];
+  q = Math.max(0, Math.min(QMAX[tier], q));
+  const adj = ADJ[tier][Math.min(q, ADJ[tier].length - 1)];
+  return { id: 'i' + Date.now().toString(36) + Math.floor(rng() * 1e9).toString(36), slot, model: m, stat, tier, q, pct: itemPct(tier, q), req: TIER_REQ[tier], name: `${adj} ${noun}`, from: 'boss' };
+}
+const rank = it => it ? (it.tier || 0) * 10 + (it.q || 0) : -1;
+export const isBetter = (a, b) => rank(a) > rank(b);
+
+// Every hero starts in plain white kit, one piece per slot, so any boss drop is progress.
 export const STARTER = [
-  { id: 'start-head', slot: 'head', model: 'hood', stat: 'AGI', pct: 1, req: 1, name: 'Patched Hood', from: 'starter' },
-  { id: 'start-body', slot: 'body', model: 'jerkin', stat: 'STA', pct: 1, req: 1, name: 'Worn Tunic', from: 'starter' },
-  { id: 'start-hands', slot: 'hands', model: 'wraps', stat: 'AGI', pct: 1, req: 1, name: 'Rag Wraps', from: 'starter' },
-  { id: 'start-feet', slot: 'feet', model: 'boots', stat: 'AGI', pct: 1, req: 1, name: 'Old Boots', from: 'starter' },
-  { id: 'start-weapon', slot: 'weapon', model: 'sword', stat: 'STR', pct: 1, req: 1, name: 'Rusty Sword', from: 'starter' },
+  { id: 'start-head', slot: 'head', model: 'hood', stat: 'AGI', tier: 0, q: 0, pct: 1, req: 1, name: 'Patched Hood', from: 'starter' },
+  { id: 'start-body', slot: 'body', model: 'jerkin', stat: 'STA', tier: 0, q: 0, pct: 1, req: 1, name: 'Worn Tunic', from: 'starter' },
+  { id: 'start-hands', slot: 'hands', model: 'wraps', stat: 'AGI', tier: 0, q: 0, pct: 1, req: 1, name: 'Rag Wraps', from: 'starter' },
+  { id: 'start-feet', slot: 'feet', model: 'boots', stat: 'AGI', tier: 0, q: 0, pct: 1, req: 1, name: 'Old Boots', from: 'starter' },
+  { id: 'start-weapon', slot: 'weapon', model: 'sword', stat: 'STR', tier: 0, q: 0, pct: 1, req: 1, name: 'Rusty Sword', from: 'starter' },
 ];
 export function newGame() {
-  return addStarter({ v: 4, boss: { loop: 0, kills: 0, s: null, setDay: null }, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 });
+  return addStarter({ v: 5, boss: { loop: 0, kills: 0, s: null, setDay: null }, mini: null, inventory: [], equipped: {}, runs: 0, wins: 0, tutorialDone: false, updatedAt: 0 });
 }
 // Adds any missing starter piece to the bag and wears it in an empty slot.
 function addStarter(g) {
@@ -72,6 +98,16 @@ export function migrateGame(g) {
   if (!g.v || g.v < 3) g = { ...g, v: 3, boss: { loop: g.boss?.loop || 0, kills: g.boss?.kills || 0, s: null, setDay: null } };
   // v4: starter gear. The boss is re-set so its strength is tuned with that gear on.
   if (g.v < 4) g = { ...addStarter(g), v: 4, boss: { ...g.boss, s: null, setDay: null } };
+  // v5: rarity tiers and cheaper early levels. Old drops (+3-5%) become greens; starter kit is white. Bosses re-set.
+  if (g.v < 5) {
+    const inventory = g.inventory.map(it => {
+      if (it.tier != null) return it;
+      if (it.from === 'starter') return { ...it, tier: 0, q: 0, pct: 1, req: 1 };
+      const q = Math.max(0, Math.min(QMAX[1], (it.pct || 4) - 4));
+      return { ...it, tier: 1, q, pct: itemPct(1, q), req: TIER_REQ[1] };
+    });
+    g = { ...g, v: 5, inventory, boss: { ...g.boss, s: null, setDay: null }, mini: null };
+  }
   return g;
 }
 
@@ -127,8 +163,16 @@ export function makeBoss(sc, loop) {
   const maxHP = Math.round(TUNE.bossHP * sc);
   return { kind: 'gristle', boss: true, name: bossName(loop), loop, hp: maxHP, maxHP, atk: TUNE.bossAtk * Math.pow(sc, TUNE.atkExp), speed: 3, last: null, buff: 0, slot: 0 };
 }
-function tutorialBoar() {
-  return { kind: 'boarling', name: 'Piglet', hp: 16, maxHP: 16, atk: 2.5, speed: 1, last: null, slot: 0, tutorial: true };
+// The midweek mini boss: less health, simple moves (hits and one telegraphed charge), no packs before it.
+export const MINI = { name: 'Bristleback Brute' };
+export function makeMini(sc) {
+  const maxHP = Math.round(TUNE.miniHP * sc);
+  return { kind: 'brute', boss: true, mini: true, name: MINI.name, hp: maxHP, maxHP, atk: TUNE.miniAtk * Math.pow(sc, TUNE.atkExp), speed: 2, last: null, slot: 0 };
+}
+// The tutorial is a small boss that always drops a green.
+export const TUTORIAL_BOSS = { name: 'Runt of the Litter' };
+function tutorialBoss() {
+  return { kind: 'brute', boss: true, name: TUTORIAL_BOSS.name, hp: 30, maxHP: 30, atk: 2.5, speed: 1, last: null, slot: 0, tutorial: true };
 }
 
 const MOVES = {
@@ -142,6 +186,11 @@ const MOVES = {
 };
 
 function pickMove(e, rng) {
+  if (e.kind === 'brute') {
+    if (e.last === 'paw') return 'charge';
+    if (e.tutorial) return e.last === 'gore' ? 'paw' : 'gore';
+    return rng() < 0.3 && e.last !== 'charge' ? 'paw' : rng() < 0.5 ? 'swipe' : 'gore';
+  }
   if (e.kind === 'boarling') {
     if (e.last === 'paw') return 'charge';
     if (e.tutorial) return e.last === 'gore' ? 'paw' : 'gore';
@@ -166,15 +215,17 @@ export function startRun(ctx) {
   const rng = ctx.rng || Math.random;
   const sc = ctx.game.boss.s || 1;
   const player = playerFrom(ctx.stats, ctx.game);
-  const nPacks = ctx.tutorial ? 1 : 1 + Math.floor(rng() * 3); // 1-3
+  const solo = ctx.tutorial || ctx.mini; // the tutorial and the mini boss are a single boss fight
+  const nPacks = solo ? 0 : 1 + Math.floor(rng() * 3); // 1-3
   const packs = [];
   for (let p = 0; p < nPacks; p++) {
-    if (ctx.tutorial) { packs.push([tutorialBoar()]); continue; }
     const n = player.skills.length === 0 || rng() < 0.45 ? 1 : 2; // heroes with no skills yet face single boars
     packs.push(Array.from({ length: n }, (_, i) => boarling(sc, i, rng)));
   }
-  const run = { sc, player, packs, packIndex: 0, phase: 'pack', enemies: null, round: 0, log: [], secondWindUsed: false, mendLeft: 2, loot: [], over: false, result: null, tutorial: !!ctx.tutorial, ctx };
-  enterFight(run, packs[0]);
+  const run = { sc, player, packs, packIndex: 0, phase: solo ? 'boss' : 'pack', enemies: null, round: 0, log: [], secondWindUsed: false, mendLeft: 2, loot: [], over: false, result: null, tutorial: !!ctx.tutorial, mini: !!ctx.mini, ctx };
+  if (ctx.tutorial) enterFight(run, [tutorialBoss()]);
+  else if (ctx.mini) enterFight(run, [makeMini(ctx.game.mini?.s || 1)]);
+  else enterFight(run, packs[0]);
   return run;
 }
 
@@ -266,7 +317,6 @@ export function act(run, actionId, targetIndex = 0) {
   } else if (!alive(run).length) {
     ev.push({ t: 'packClear', pack: run.packIndex });
     run.phase = 'between';
-    if (run.tutorial) { run.over = true; run.result = 'tutorial'; }
   } else {
     if (p.regen) {
       const h = Math.min(p.maxHP - p.hp, p.regen);
@@ -298,10 +348,15 @@ function finishBoss(run, killed, ev) {
 // Apply a finished run to the saved game state. Returns the new game object.
 export function applyRun(game, run) {
   const g = JSON.parse(JSON.stringify(game));
+  for (const it of run.loot) g.inventory.push(it);
+  // A wearable upgrade goes straight on, so the drop shows on your hero right away.
+  for (const it of run.loot) { const cur = g.inventory.find(i => i.id === g.equipped[it.slot]); if (!cur || (isBetter(it, cur) && canEquip(it, run.ctx.stats || {}))) g.equipped[it.slot] = it.id; }
   if (run.tutorial) { g.tutorialDone = true; return g; }
   g.runs++;
-  for (const it of run.loot) g.inventory.push(it);
-  for (const it of run.loot) { const cur = g.inventory.find(i => i.id === g.equipped[it.slot]); if (!cur || (cur.from === 'starter' && canEquip(it, run.ctx.stats || {}))) g.equipped[it.slot] = it.id; } // a wearable drop replaces starter kit
+  if (run.mini) {
+    if (run.result === 'bossKilled') { g.wins++; g.mini = { ...g.mini, beaten: true }; }
+    return g;
+  }
   if (run.result === 'bossKilled') {
     g.wins++;
     g.boss = { loop: g.boss.loop + 1, kills: (g.boss.kills || 0) + 1, s: null, setDay: null }; // the next one is set from your stats then
@@ -324,12 +379,12 @@ function policy(run) {
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
 // Share of full runs (packs + boss) a sensible player wins with these stats against boss scale sc.
-export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345) {
+export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345, mini = false) {
   const rng = seeded(seed);
-  const g = { ...game, boss: { ...game.boss, s: sc } };
+  const g = mini ? { ...game, mini: { ...(game.mini || {}), s: sc } } : { ...game, boss: { ...game.boss, s: sc } };
   let wins = 0;
   for (let i = 0; i < runs; i++) {
-    const run = startRun({ stats, game: g, rng });
+    const run = startRun({ stats, game: g, rng, mini });
     let n = 0;
     while (!run.over && n++ < 400) {
       if (run.phase === 'between') { advance(run); continue; }
@@ -342,26 +397,44 @@ export function winRate(stats, game, sc, runs = TUNE.simRuns, seed = 12345) {
 }
 
 // Find the boss scale where these (projected) stats win about TUNE.winTarget of runs.
-export function tuneBoss(projected, game) {
+export function tuneBoss(projected, game, mini = false) {
+  const target = mini ? TUNE.miniWinTarget : TUNE.winTarget;
   let lo = Math.log(0.05), hi = Math.log(400);
   for (let i = 0; i < 16; i++) {
     const mid = (lo + hi) / 2;
-    if (winRate(projected, game, Math.exp(mid)) > TUNE.winTarget) lo = mid; else hi = mid;
+    if (winRate(projected, game, Math.exp(mid), TUNE.simRuns, 12345, mini) > target) lo = mid; else hi = mid;
   }
   return Math.exp((lo + hi) / 2);
 }
+export const tuneMini = (projected, game) => tuneBoss(projected, game, true);
+
+// ---- the weekly mini boss ----
+// Set once per week (on the first visit, normally Monday) from your stats plus on-pace growth through Wednesday.
+// Fightable Thursday to Sunday, as often as you like, until beaten; it expires when the week ends.
+export const MINI_DAYS = [3, 4, 5, 6]; // days after Monday: Thu, Fri, Sat, Sun
+export const miniOpen = (game, ws, dayIdx) => !!game.mini?.s && game.mini.week === ws && !game.mini.beaten && MINI_DAYS.includes(dayIdx);
 
 // ---- loot ----
+// One drop per boss kill. It lands in one of your weakest slots and is rolled against what you wear there.
+export function rollDrop(game, kind, rng = Math.random) {
+  const worn = slot => game.inventory.find(i => i.id === game.equipped?.[slot]);
+  const low = Math.min(...SLOTS.map(s => worn(s)?.tier || 0));
+  const slots = SLOTS.filter(s => (worn(s)?.tier || 0) === low);
+  const slot = slots[Math.floor(rng() * slots.length)];
+  const cur = worn(slot) || { tier: 0, q: 0 };
+  const t = cur.tier || 0, q = cur.q || 0;
+  if (kind === 'tutorial') return makeItem(slot, Math.max(1, t), 0, rng); // the tutorial always drops a green
+  const f = kind === 'mini' ? LOOT.miniFactor : 1;
+  const skip = LOOT.skip[t] * f, up = LOOT.tierUp[t] * f;
+  const r = rng();
+  if (r < skip) return makeItem(slot, Math.min(3, t + 2), 0, rng);
+  if (r < skip + up) return makeItem(slot, t + 1, 0, rng);
+  if (r < skip + up + LOOT.better && q < QMAX[t]) return makeItem(slot, t, q + 1, rng);
+  return makeItem(slot, t, Math.floor(rng() * (q + 1)), rng); // an equal or lesser piece, maybe for another stat
+}
 export function rollLoot(run) {
-  const rng = run.ctx.rng || Math.random;
-  const slot = SLOTS[Math.floor(rng() * SLOTS.length)];
-  const list = MODELS[slot];
-  const [model, noun, stat] = list[Math.floor(rng() * list.length)];
-  const loop = run.ctx.game.boss.loop;
-  const pct = Math.min(5, 3 + Math.floor(rng() * 2) + Math.min(1, loop * 0.5)); // +3-5%, capped at 5
-  const prefix = "Boar King's";
-  const req = Math.max(1, Math.round(pct * 2) - 1);
-  return { id: 'i' + Date.now().toString(36) + Math.floor(rng() * 1e6).toString(36), slot, model, stat, pct, req, name: `${prefix} ${noun}`, from: 'boss' };
+  const kind = run.tutorial ? 'tutorial' : run.mini ? 'mini' : 'boss';
+  return rollDrop(run.ctx.game, kind, run.ctx.rng || Math.random);
 }
 
 export const statHabit = s => STAT_HABIT[s];

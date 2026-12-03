@@ -126,7 +126,12 @@ test('decay is per habit, and drinking never decays', () => {
 
 test('levels', () => {
   assert.equal(levelInfo(0).level, 1);
-  assert.equal(levelInfo(60).level, 2);
+  assert.equal(levelInfo(19).level, 1);
+  assert.equal(levelInfo(20).level, 2); // early levels are cheap: 20, 30, 40, 50, then 60
+  assert.equal(levelInfo(140).level, 5);
+  assert.equal(levelInfo(199).level, 5);
+  assert.equal(levelInfo(200).level, 6);
+  assert.equal(levelInfo(260).level, 7);
 });
 
 test('reminder helpers', () => {
@@ -169,5 +174,29 @@ test('the boss is tuned to be beatable after one on-track week, at full health e
 
 test('old saves drop saved boss damage', () => {
   const g = migrateGame({ boss: { loop: 1, dmg: 0.6, unitsAtStart: 3, kills: 1 }, inventory: [], equipped: {}, runs: 4, wins: 1, tutorialDone: true });
-  assert.equal(g.v, 4); assert.equal(g.inventory.length, 5); assert.equal(Object.keys(g.equipped).length, 5); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
+  assert.equal(g.v, 5); assert.equal(g.inventory.length, 5); assert.ok(g.inventory.every(i => i.tier === 0)); assert.equal(g.mini, null); assert.equal(Object.keys(g.equipped).length, 5); assert.equal(g.boss.loop, 1); assert.equal(g.boss.s, null); assert.equal(g.boss.dmg, undefined);
+});
+
+test('v5 migration turns old drops green and keeps starter kit white', () => {
+  const g = migrateGame({ v: 4, boss: { loop: 1, kills: 1, s: 3, setDay: '2026-11-30' }, inventory: [{ id: 'x', slot: 'head', model: 'helm', stat: 'STR', pct: 5, req: 9, name: "Boar King's Helm", from: 'boss' }], equipped: { head: 'x' }, runs: 1, wins: 1, tutorialDone: true });
+  const x = g.inventory.find(i => i.id === 'x');
+  assert.equal(x.tier, 1); assert.equal(x.pct, 5); assert.equal(x.req, 2);
+  assert.equal(g.boss.s, null);
+  assert.ok(g.inventory.filter(i => i.from === 'starter').every(i => i.tier === 0 && i.pct === 1));
+});
+
+test('loot: tutorial drops a green, drops land in the weakest slots, rates follow the slot rarity', async () => {
+  const { rollDrop, newGame, LOOT } = await import('../public/js/combat.js');
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const g = newGame();
+  assert.equal(rollDrop(g, 'tutorial', rng).tier, 1);
+  let up = 0, upMini = 0, better = 0; const N = 4000;
+  for (let i = 0; i < N; i++) { const it = rollDrop(g, 'boss', rng); if (it.tier >= 1) up++; else if (it.q === 1) better++; if (rollDrop(g, 'mini', rng).tier >= 1) upMini++; }
+  assert.ok(Math.abs(up / N - 0.41) < 0.03, 'white -> green about 41% incl. skips');
+  assert.ok(Math.abs(upMini / N - 0.205) < 0.03, 'mini boss about half');
+  assert.ok(Math.abs(better / N - 0.50) < 0.03, 'slightly better white about 50%');
+  // one green slot: the next drop goes to a white slot
+  const it = rollDrop(g, 'tutorial', rng); g.inventory.push(it); g.equipped[it.slot] = it.id;
+  for (let i = 0; i < 200; i++) assert.notEqual(rollDrop(g, 'boss', rng).slot, it.slot);
+  assert.equal(LOOT.tierUp[0], 0.40);
 });

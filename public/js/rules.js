@@ -60,7 +60,10 @@ export const T = {
   expectedUnits: { steps: 5, cal: 5, drinks: 7 }, // on-track "boss units" per week
 };
 
-export const levelCost = L => 60; // XP to go from L to L+1. Flat, so every on-track week grows you about the same (Nick, 2026-11-29)
+// XP to go from L to L+1. Cheap first levels so the first days feel quick, then flat 60 so every on-track week
+// grows you about the same (Nick, 2026-11-29; early levels 2026-12-02).
+const EARLY_COST = [0, 20, 30, 40, 50];
+export const levelCost = L => EARLY_COST[L] ?? 60;
 const CUM = [0, 0]; // CUM[L] = total XP needed to reach level L
 for (let L = 2; L <= T.levelCap; L++) CUM[L] = CUM[L - 1] + levelCost(L - 1);
 export const maxXP = CUM[T.levelCap];
@@ -368,10 +371,10 @@ export function onTrackWeekXP(settings, id, ws, streak = 0) {
   return (T.dailyXP * days + weeklyBonus(kind, p)) * streakMult(streak);
 }
 
-// Stats as they'd be after one more fully on-track week from today.
-export function projectedStats(settings, result, today) {
+// Stats as they'd be after `weeks` more of fully on-track play from today (default one week).
+export function projectedStats(settings, result, today, weeks = 1) {
   const ws = weekStart(today);
   const xp = { ...result.xp };
-  for (const h of HABITS) if (isActive(settings, h.id, ws)) xp[h.stat] = Math.min(maxXP, xp[h.stat] + onTrackWeekXP(settings, h.id, ws, result.streak[h.id] || 0));
+  for (const h of HABITS) if (isActive(settings, h.id, ws)) xp[h.stat] = Math.min(maxXP, xp[h.stat] + weeks * onTrackWeekXP(settings, h.id, ws, result.streak[h.id] || 0));
   return statSummary(xp, settings, today);
 }
