@@ -1,6 +1,6 @@
 // The run screen: voxel diorama on top, actions below. Trash packs, then Gristle.
 import { store, setGame } from './store.js';
-import { startRun, act, advance, applyRun, availableActions, alive, intentOf, playerFirst, bossName } from './combat.js';
+import { startRun, act, advance, applyRun, availableActions, alive, intentOf, playerFirst, bossName, MINI, TUTORIAL_BOSS, RARITY } from './combat.js';
 import { esc } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -8,7 +8,7 @@ let B = null; // { app, run, target, busy, applied, raf }
 
 export function open(app, opts = {}) {
   const r = app.result;
-  const ctx = { stats: r.stats, game: store.game, tutorial: !!opts.tutorial };
+  const ctx = { stats: r.stats, game: store.game, tutorial: !!opts.tutorial, mini: !!opts.mini };
   const run = startRun(ctx);
   B = { app, run, target: 0, busy: false, applied: false, msg: '' };
   app.battle = B;
@@ -22,7 +22,7 @@ export function open(app, opts = {}) {
   if (Stage.mount(root.querySelector('#bstage'), 'battle')) { Stage.setHero(app.look(), app.gear()); }
   showEnemies();
   root.querySelector('#bclose').onclick = close;
-  B.msg = run.tutorial ? 'Pick an action. Attack is free. Each enemy shows its next move above it.' : `Pack 1 of ${run.packs.length}. Gristle waits at the end.`;
+  B.msg = run.tutorial ? 'Pick an action. Attack is free. Each enemy shows its next move above it.' : run.mini ? '' : `Pack 1 of ${run.packs.length}. Gristle waits at the end.`;
   draw();
   loop();
 }
@@ -73,7 +73,8 @@ function draw() {
   if (!B) return;
   const run = B.run, p = run.player;
   const where = document.getElementById('where');
-  where.innerHTML = run.tutorial ? 'Tutorial fight<small>Learn the basics</small>'
+  where.innerHTML = run.tutorial ? `${esc(TUTORIAL_BOSS.name)}<small>Tutorial fight</small>`
+    : run.mini ? `${esc(MINI.name)}<small>Mini boss</small>`
     : run.phase === 'boss' ? `${esc(bossName(run.ctx.game.boss.loop))}<small>Boss</small>`
     : `Pack ${run.packIndex + 1} of ${run.packs.length}<small>${esc(bossName(run.ctx.game.boss.loop))} waits at the end</small>`;
   const box = document.getElementById('etagrow');
@@ -107,7 +108,7 @@ function tutorialTip(run) {
   if (it.big) return 'Big hit coming! Guard to take half damage. Guarding also gives you energy for skills.';
   if (it.prep) return 'It is winding up. Next round it charges. Attack now, then Guard.';
   if (run.player.skills.length) return 'Skills cost energy. Yours come from the habits you track.';
-  return 'Attack is free. Skills unlock when a tracked stat reaches level 3.';
+  return 'Attack is free. Log a habit to unlock its skill.';
 }
 
 function floater(text, cls, where) {
@@ -167,22 +168,24 @@ function onAdvance() {
 
 function lootHtml(items, compact) {
   if (!items.length) return '';
-  return items.map(it => `<div class="lootcard"><b>${esc(it.name)}</b><small>${esc(it.slot)} · +${it.pct}% ${it.stat} · needs ${it.stat} ${it.req}</small></div>`).join(compact ? '' : ' ');
+  return items.map(it => `<div class="lootcard ${RARITY[it.tier || 0]}"><b>${esc(it.name)}</b><small>${esc(it.slot)} · +${it.pct}% ${it.stat} · needs ${it.stat} ${it.req}</small></div>`).join(compact ? '' : ' ');
 }
 
 function resultHtml() {
   const run = B.run, name = bossName(run.ctx.game.boss.loop);
   const loot = lootHtml(run.loot);
-  const again = '<div class="rowbtns" style="justify-content:center"><button class="btn primary big" id="again">Start another run</button><button class="btn big" id="done">Done</button></div>';
+  const again = `<div class="rowbtns" style="justify-content:center"><button class="btn primary big" id="again">${run.mini || run.tutorial ? 'Try again' : 'Start another run'}</button><button class="btn big" id="done">Done</button></div>`;
   switch (run.result) {
-    case 'tutorial': return `<div class="result"><h2>First win!</h2><p>Gristle the Boar King awaits.</p><button class="btn primary big wide" id="done">Done</button></div>`;
     case 'dead': return `<div class="result"><h2>You fell</h2>${again}</div>`;
-    case 'bossKilled': return `<div class="result"><h2>${esc(name)} is beaten!</h2><p>He'll be back stronger as ${esc(bossName(run.ctx.game.boss.loop + 1))}.</p>${loot}${again}</div>`;
+    case 'bossKilled':
+      if (run.tutorial) return `<div class="result"><h2>First win!</h2>${loot}<button class="btn primary big wide" id="done">Done</button></div>`;
+      if (run.mini) return `<div class="result"><h2>${esc(MINI.name)} is beaten!</h2>${loot}<button class="btn primary big wide" id="done">Done</button></div>`;
+      return `<div class="result"><h2>${esc(name)} is beaten!</h2><p>He'll be back stronger as ${esc(bossName(run.ctx.game.boss.loop + 1))}.</p>${loot}${again}</div>`;
   }
   return again;
 }
 
 function bindResult(panel) {
   panel.querySelector('#done')?.addEventListener('click', close);
-  panel.querySelector('#again')?.addEventListener('click', () => { const app = B.app; close(); app.recompute(); open(app, {}); });
+  panel.querySelector('#again')?.addEventListener('click', () => { const app = B.app, o = { mini: B.run.mini, tutorial: B.run.tutorial }; close(); app.recompute(); open(app, o); });
 }

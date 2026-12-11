@@ -2,7 +2,7 @@
 // device last celebrated, so level-ups that happened while the app was closed (e.g. the end-of-week bonus)
 // still get their moment the next time you open Quests.
 import { STAT_NAME } from './rules.js';
-import { SKILLS, SKILL_UNLOCK } from './combat.js';
+import { SKILLS, RANK_LEVELS, skillRank } from './combat.js';
 import { esc } from './ui.js';
 import * as Stage from './voxel.js';
 
@@ -22,7 +22,7 @@ export function checkLevelUps(app, uid) {
   const charUp = now.char > (seen.char ?? 1);
   write(uid, now); // also lowers after decay, so the climb back celebrates again
   if (!ups.length && !charUp) return;
-  const skills = ups.filter(s => (seen[s] ?? 1) < SKILL_UNLOCK && now[s] >= SKILL_UNLOCK && SKILLS[s]).map(s => SKILLS[s].name);
+  const skills = ups.filter(s => SKILLS[s] && RANK_LEVELS.some(x => (seen[s] ?? 1) < x && now[s] >= x)).map(s => `${SKILLS[s].name} rank ${skillRank(now[s])}`);
   show(frame, ups.map(s => ({ s, level: now[s] })), charUp ? now.char : 0, skills);
 }
 
@@ -33,7 +33,7 @@ function show(frame, ups, charLevel, skills) {
   msg.innerHTML = `<small>Level up</small>
     ${charLevel ? `<b class="lvmsg-char">Level ${charLevel}</b>` : ''}
     <div class="lvchips">${ups.map(u => `<span style="--sc:var(--${u.s})">${esc(STAT_NAME[u.s])} <b class="tnum">${u.level}</b></span>`).join('')}</div>
-    ${skills.length ? `<em>New skill: ${esc(skills.join(', '))}</em>` : ''}`;
+    ${skills.length ? `<em>${esc(skills.join(', '))}</em>` : ''}`;
   frame.append(msg);
   frame.classList.add('celebrate');
   try { Stage.cheer(); setTimeout(() => { try { Stage.cheer(); } catch { /* */ } }, 700); } catch { /* no 3D */ }

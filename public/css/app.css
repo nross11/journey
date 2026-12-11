@@ -661,3 +661,12 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
   box-shadow:0 0 0 1.5px var(--sc),0 0 18px color-mix(in srgb,var(--sc) 40%,transparent)}
 .habit.sf.v2.done::before{width:5px;opacity:1;box-shadow:0 0 10px var(--sc)}
 .habit.sf.v2 .sigil.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.3),0 0 22px var(--sc)}
+/* Gear rarity: white, green, blue, purple. Sockets, picker rows and loot cards take the rarity colour. */
+:root{--r-common:#e6dccb;--r-uncommon:#4fd15a;--r-rare:#4a95ff;--r-epic:#b56cff}
+.gpick .rname{color:var(--sc)}
+.lootcard.common{border-color:var(--r-common)} .lootcard.uncommon{border-color:var(--r-uncommon)} .lootcard.rare{border-color:var(--r-rare)} .lootcard.epic{border-color:var(--r-epic)}
+.lootcard.uncommon b{color:var(--r-uncommon)} .lootcard.rare b{color:var(--r-rare)} .lootcard.epic b{color:var(--r-epic)}
+.lootcard:not(.common){box-shadow:0 0 18px color-mix(in srgb,var(--rc,transparent) 45%,transparent)}
+.lootcard.uncommon{--rc:var(--r-uncommon)} .lootcard.rare{--rc:var(--r-rare)} .lootcard.epic{--rc:var(--r-epic)}
+.runcard.mini.later{opacity:.8}
+.runcard + .runcard{margin-top:12px}
