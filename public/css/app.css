@@ -670,3 +670,6 @@ h1,h2,h3,.dayhead .title b{color:var(--gild);text-shadow:0 1px 0 #000,0 0 14px r
 .lootcard.uncommon{--rc:var(--r-uncommon)} .lootcard.rare{--rc:var(--r-rare)} .lootcard.epic{--rc:var(--r-epic)}
 .runcard.mini.later{opacity:.8}
 .runcard + .runcard{margin-top:12px}
+/* iOS Safari gives native date/time inputs a minimum width, so they overflow their card. Make them behave like text fields. */
+.field input[type=time],.field input[type=date]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;min-width:0;max-width:100%;text-align:left}
+.field input[type=time]::-webkit-date-and-time-value,.field input[type=date]::-webkit-date-and-time-value{text-align:left}
